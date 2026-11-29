@@ -22,7 +22,7 @@ CREATE INDEX IF NOT EXISTS revoked_sessions_expires_at_idx
 
 ALTER TABLE public.revoked_sessions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.revoked_sessions FROM anon, authenticated;
-GRANT SELECT, INSERT, DELETE ON public.revoked_sessions TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.revoked_sessions TO service_role;
 
 CREATE OR REPLACE FUNCTION public.revoke_session_jti(
   p_jti text,

@@ -19,7 +19,18 @@ async function isSessionRevoked(jti: string): Promise<boolean> {
       .eq("jti", jti)
       .maybeSingle();
     if (error) {
-      // Fail closed on DB error when checking revocation in production runtime.
+      const code = (error as { code?: string }).code;
+      // During simultaneous code + migration rollout, if revoked_sessions does not
+      // exist yet (Postgres 42P01 / PostgREST PGRST205), avoid locking the owner
+      // out of the entire site until the migration finishes.
+      if (code === "42P01" || code === "PGRST205") {
+        console.error(
+          "[auth] revoked_sessions table missing; skipping revocation check until migration applies",
+          { code },
+        );
+        return false;
+      }
+      // Fail closed on other DB errors in production runtime.
       return process.env.NODE_ENV === "production";
     }
     return Boolean(data);

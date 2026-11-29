@@ -29,14 +29,25 @@ export async function POST(request: Request) {
           session.iat * 1000 + SESSION_ABSOLUTE_MAX,
         ).toISOString();
         const supabase = getServiceClient();
-        await supabase.rpc("revoke_session_jti", {
-          p_jti: session.jti,
-          p_expires_at: expiresAt,
-        });
+        const { error: revokeError } = await supabase.rpc(
+          "revoke_session_jti",
+          {
+            p_jti: session.jti,
+            p_expires_at: expiresAt,
+          },
+        );
+        if (revokeError) {
+          console.error("[auth] failed to revoke session jti", {
+            code: (revokeError as { code?: string }).code ?? "unknown",
+          });
+        }
       }
     }
-  } catch {
+  } catch (err) {
     // Always clear the cookie even if revocation storage is unavailable.
+    console.error("[auth] unexpected error revoking session jti", {
+      name: err instanceof Error ? err.name : "unknown",
+    });
   }
 
   const response = NextResponse.json({ ok: true });
