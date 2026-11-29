@@ -6,9 +6,10 @@
 --   (= 2026-11-29 09:49:21.087 +08).
 -- Rows created before that instant are treated as desk-bound passkeys.
 --
--- Safety guard: after the delete, fewer than 2 remaining rows aborts the
--- whole migration (owner registered exactly two nopaiseh.com keys). The
--- surrounding --single-transaction / Supabase migration wrapper rolls back.
+-- Safety guard: after the delete, fewer than 1 remaining row aborts the
+-- whole migration (owner has one nopaiseh.com key; guard prevents deleting
+-- every credential). The surrounding --single-transaction / Supabase
+-- migration wrapper rolls back.
 --
 -- Empty table (fresh install / CI) is a no-op so local migrate stays green;
 -- the behavioural cases are covered by supabase/tests/desk_passkey_cleanup.sql.
@@ -27,9 +28,9 @@ BEGIN
   WHERE created_at < '2026-11-29T01:49:21.087Z'::timestamptz;
 
   SELECT count(*) INTO v_remaining FROM public.webauthn_credentials;
-  IF v_remaining < 2 THEN
+  IF v_remaining < 1 THEN
     RAISE EXCEPTION
-      'refusing desk passkey cleanup: expected >= 2 credentials after delete (got %); rolling back',
+      'refusing desk passkey cleanup: expected >= 1 credentials after delete (got %); rolling back',
       v_remaining;
   END IF;
 END $$;
