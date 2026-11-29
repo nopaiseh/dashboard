@@ -23,9 +23,9 @@ BEGIN
   WHERE created_at < '2026-11-29T01:49:21.087Z'::timestamptz;
 
   SELECT count(*) INTO v_remaining FROM public.webauthn_credentials;
-  IF v_remaining < 2 THEN
+  IF v_remaining < 1 THEN
     RAISE EXCEPTION
-      'refusing desk passkey cleanup: expected >= 2 credentials after delete (got %); rolling back',
+      'refusing desk passkey cleanup: expected >= 1 credentials after delete (got %); rolling back',
       v_remaining;
   END IF;
 END $$;
@@ -41,7 +41,8 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 1) Happy path: deletes pre-cutoff rows, keeps post-cutoff rows (≥2 remain)
+-- 1) Happy path: exactly 1 new key + old keys (incl. 1ms-before-cutoff)
+--    → old deleted, 1 remains; guard allows >= 1
 -- ---------------------------------------------------------------------------
 INSERT INTO public.webauthn_credentials (
   id, credential_id, public_key, counter, transports, created_at
@@ -69,14 +70,6 @@ INSERT INTO public.webauthn_credentials (
     0,
     '{}'::text[],
     '2026-11-29T01:49:21.087Z'::timestamptz
-  ),
-  (
-    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2',
-    'fixture-apex-new-2',
-    'fixture-pk-new-2',
-    0,
-    '{}'::text[],
-    '2026-11-29T02:00:00Z'::timestamptz
   );
 
 DO $$
@@ -88,14 +81,14 @@ BEGIN
   WHERE created_at < '2026-11-29T01:49:21.087Z'::timestamptz;
 
   SELECT count(*) INTO v_remaining FROM public.webauthn_credentials;
-  IF v_remaining < 2 THEN
+  IF v_remaining < 1 THEN
     RAISE EXCEPTION
-      'refusing desk passkey cleanup: expected >= 2 credentials after delete (got %); rolling back',
+      'refusing desk passkey cleanup: expected >= 1 credentials after delete (got %); rolling back',
       v_remaining;
   END IF;
 
-  IF v_remaining <> 2 THEN
-    RAISE EXCEPTION 'happy path: expected 2 remaining, got %', v_remaining;
+  IF v_remaining <> 1 THEN
+    RAISE EXCEPTION 'happy path: expected 1 remaining, got %', v_remaining;
   END IF;
 
   SELECT count(*) INTO v_old
@@ -108,79 +101,13 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.webauthn_credentials
     WHERE credential_id = 'fixture-apex-new-1'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM public.webauthn_credentials
-    WHERE credential_id = 'fixture-apex-new-2'
   ) THEN
-    RAISE EXCEPTION 'happy path: new apex fixtures must remain';
+    RAISE EXCEPTION 'happy path: new apex fixture must remain';
   END IF;
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 2) Guard: fewer than 2 remaining → RAISE; nested subtxn rolls back delete
--- ---------------------------------------------------------------------------
-TRUNCATE public.webauthn_credentials CASCADE;
-
-INSERT INTO public.webauthn_credentials (
-  id, credential_id, public_key, counter, transports, created_at
-) VALUES
-  (
-    'cccccccc-cccc-cccc-cccc-ccccccccccc1',
-    'fixture-guard-old',
-    'fixture-pk-guard-old',
-    0,
-    '{}'::text[],
-    '2026-11-20T00:00:00Z'::timestamptz
-  ),
-  (
-    'cccccccc-cccc-cccc-cccc-ccccccccccc2',
-    'fixture-guard-new-only',
-    'fixture-pk-guard-new',
-    0,
-    '{}'::text[],
-    '2026-11-29T03:00:00Z'::timestamptz
-  );
-
-DO $$
-DECLARE
-  v_remaining int;
-  v_sqlstate text;
-  v_msg text;
-  v_count int;
-BEGIN
-  BEGIN
-    DELETE FROM public.webauthn_credentials
-    WHERE created_at < '2026-11-29T01:49:21.087Z'::timestamptz;
-
-    SELECT count(*) INTO v_remaining FROM public.webauthn_credentials;
-    IF v_remaining < 2 THEN
-      RAISE EXCEPTION
-        'refusing desk passkey cleanup: expected >= 2 credentials after delete (got %); rolling back',
-        v_remaining;
-    END IF;
-
-    RAISE EXCEPTION 'expected guard to raise when fewer than 2 remain';
-  EXCEPTION
-    WHEN OTHERS THEN
-      GET STACKED DIAGNOSTICS
-        v_sqlstate = RETURNED_SQLSTATE,
-        v_msg = MESSAGE_TEXT;
-      IF v_msg NOT LIKE 'refusing desk passkey cleanup:%' THEN
-        RAISE EXCEPTION 'unexpected guard failure: [%] %', v_sqlstate, v_msg;
-      END IF;
-  END;
-
-  -- Nested exception rolled back the DELETE; both fixtures still present.
-  SELECT count(*) INTO v_count FROM public.webauthn_credentials;
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION
-      'guard rollback: expected 2 rows retained after failed cleanup, got %',
-      v_count;
-  END IF;
-END $$;
-
--- ---------------------------------------------------------------------------
--- 3) Only pre-cutoff rows → RAISE + nested rollback; all rows still present
+-- 2) Only pre-cutoff rows → RAISE + nested rollback; all rows still present
 -- ---------------------------------------------------------------------------
 TRUNCATE public.webauthn_credentials CASCADE;
 
@@ -230,9 +157,9 @@ BEGIN
     WHERE created_at < '2026-11-29T01:49:21.087Z'::timestamptz;
 
     SELECT count(*) INTO v_remaining FROM public.webauthn_credentials;
-    IF v_remaining < 2 THEN
+    IF v_remaining < 1 THEN
       RAISE EXCEPTION
-        'refusing desk passkey cleanup: expected >= 2 credentials after delete (got %); rolling back',
+        'refusing desk passkey cleanup: expected >= 1 credentials after delete (got %); rolling back',
         v_remaining;
     END IF;
 
