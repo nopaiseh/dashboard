@@ -62,35 +62,25 @@ export async function loginWithPasskey(): Promise<void> {
 
 /**
  * 已登录所有者签发新设备登记令牌：
- * GET /api/auth/options → 断言 → POST /api/auth/register/invite。
+ * POST /api/auth/options (register_invite) → 断言 → POST /api/auth/register/invite。
  * 不把 token 写入 storage / 控制台。
  */
 export async function issueRegisterInviteWithPasskey(): Promise<{
   token: string;
   expires_at: string;
 }> {
-  const optRes = await sessionFetch("/api/auth/options", { method: "GET" });
-  if (optRes.status === 429) {
-    throw new PasskeyError("locked", 429);
-  }
-  if (!optRes.ok) {
-    throw new PasskeyError(await readError(optRes), optRes.status);
-  }
-  const optBody = (await optRes.json()) as {
-    challenge_id: string;
-    options: PublicKeyCredentialRequestOptionsJSON;
-  };
-
-  const assertion = await startAuthentication({
-    optionsJSON: optBody.options,
+  const step = await assertWithBoundStepUp({
+    purpose: "step_up",
+    action: "register_invite",
   });
 
   const inviteRes = await sessionFetch("/api/auth/register/invite", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      challenge_id: optBody.challenge_id,
-      assertion,
+      challenge_id: step.challenge_id,
+      assertion: step.assertion,
+      binding: step.binding,
     }),
   });
   if (!inviteRes.ok) {
@@ -299,73 +289,6 @@ export async function revokeAgentTokenWithPasskey(input: {
       }),
     },
   );
-  if (!res.ok) {
-    throw new PasskeyError(await readError(res), res.status);
-  }
-}
-
-/** Owner adds a writer for a dashboard category. */
-export async function addDashboardWriterWithPasskey(input: {
-  category: string;
-  agentId: string;
-}): Promise<{
-  writer: {
-    category: string;
-    agent_id: string;
-    created_at: string;
-  };
-}> {
-  const step = await assertWithBoundStepUp({
-    purpose: "step_up",
-    action: "add_dashboard_writer",
-    category: input.category,
-    agent_id: input.agentId,
-  });
-  const res = await sessionFetch("/api/owner/dashboard/writers", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      assertion: step.assertion,
-      challenge_id: step.challenge_id,
-      binding: step.binding,
-      category: input.category,
-      agent_id: input.agentId,
-    }),
-  });
-  if (!res.ok) {
-    throw new PasskeyError(await readError(res), res.status);
-  }
-  return (await res.json()) as {
-    writer: {
-      category: string;
-      agent_id: string;
-      created_at: string;
-    };
-  };
-}
-
-/** Owner removes a writer for a dashboard category. */
-export async function removeDashboardWriterWithPasskey(input: {
-  category: string;
-  agentId: string;
-}): Promise<void> {
-  const step = await assertWithBoundStepUp({
-    purpose: "step_up",
-    action: "remove_dashboard_writer",
-    category: input.category,
-    agent_id: input.agentId,
-  });
-  const res = await sessionFetch("/api/owner/dashboard/writers", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      assertion: step.assertion,
-      challenge_id: step.challenge_id,
-      binding: step.binding,
-      category: input.category,
-      agent_id: input.agentId,
-    }),
-  });
   if (!res.ok) {
     throw new PasskeyError(await readError(res), res.status);
   }

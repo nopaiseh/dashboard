@@ -148,6 +148,7 @@ async function checkAgentRateLimit(
   memoryFallback?: RateLimitResult,
 ): Promise<RateLimitResult> {
   const runRpc = async (
+    bucketKey: string,
     limit: number,
     windowSeconds: number,
   ): Promise<RateLimitResult | "error"> => {
@@ -156,7 +157,7 @@ async function checkAgentRateLimit(
     try {
       const { data, error } = await supabase
         .rpc("rate_limit_check", {
-          p_key: key,
+          p_key: bucketKey,
           p_limit: limit,
           p_window_seconds: windowSeconds,
         })
@@ -179,7 +180,10 @@ async function checkAgentRateLimit(
     return memoryFallback ?? fallbackInProcess(key);
   };
 
+  // Distinct keys per window avoid primary-key collision at UTC 00:00:00–00:00:59
+  // where floor(epoch/60)*60 === floor(epoch/86400)*86400.
   const minute = await runRpc(
+    `${key}:1m`,
     AGENT_RATE_LIMIT_PER_MINUTE,
     AGENT_RATE_WINDOW_SECONDS,
   );
@@ -191,6 +195,7 @@ async function checkAgentRateLimit(
   }
 
   const day = await runRpc(
+    `${key}:1d`,
     AGENT_RATE_LIMIT_PER_DAY,
     AGENT_RATE_DAY_WINDOW_SECONDS,
   );
@@ -274,7 +279,7 @@ export async function resolveAgentFromRequest(
     return {
       ok: false,
       status: 401,
-      error: data ? "invalid or revoked token" : "invalid token",
+      error: "invalid token",
     };
   }
 

@@ -71,6 +71,7 @@ describe("owner agent token APIs", () => {
     );
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -93,13 +94,18 @@ describe("owner agent token APIs", () => {
       }),
     }));
     const { GET } = await import("@/app/api/owner/agents/route");
-    const res = await GET();
+    const res = await GET(
+      new Request("https://nopaiseh.com/api/owner/agents", {
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
+    );
     expect(res.status).toBe(401);
   });
 
   it("rejects issue without passkey / invalid challenge", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -225,7 +231,9 @@ describe("owner agent token APIs", () => {
           }),
         }),
         update: () => ({
-          eq: () => Promise.resolve({ error: null }),
+          eq: () => ({
+            lt: () => Promise.resolve({ error: null }),
+          }),
         }),
       }),
     };
@@ -262,6 +270,7 @@ describe("owner agent token APIs", () => {
 
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -484,7 +493,11 @@ describe("owner agent token APIs", () => {
     }));
 
     const { GET } = await import("@/app/api/owner/agents/route");
-    const listRes = await GET();
+    const listRes = await GET(
+      new Request("https://nopaiseh.com/api/owner/agents", {
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
+    );
     expect(listRes.status).toBe(200);
     const listBody = await listRes.text();
     expect(listBody).not.toContain(rawForAuth);
@@ -501,6 +514,7 @@ describe("owner agent token APIs", () => {
   it("revoke sets revoked_at semantics and rejects unbound replay", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),

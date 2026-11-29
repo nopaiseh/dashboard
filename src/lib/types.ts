@@ -69,6 +69,7 @@ export interface SessionPayload {
   sub: "owner";
   iat: number;
   lastActivity: number;
+  jti?: string;
 }
 
 /** 姐妹可主动设置的状态（仅 done / withdrawn）。 */

@@ -72,7 +72,7 @@ export async function POST(request: Request, context: RouteContext) {
   const passkey = await consumePasskeyAssertion({
     supabase,
     challengeId: parsed.data.challenge_id,
-    purpose: "login",
+    purpose: "owner_step_up",
     assertion: parsed.data.assertion,
   });
   if (!passkey.ok) {

@@ -140,13 +140,17 @@ export async function POST(request: Request) {
     });
   }
 
-  // 所有者令牌操作：无迁移无法在挑战行存 agent_id / 新 purpose。
-  // 用 purpose=login 抢占（同 invite）+ HMAC binding 绑定动作与目标。
+  // 所有者操作 / 新设备 invite：使用独立 purpose，防止与登录断言跨接口混用；
+  // 同时附带 HKDF 派生密钥签名的 binding 绑定动作与目标。
+  const challengePurpose =
+    parsed.data.action === "register_invite"
+      ? "register_invite"
+      : "owner_step_up";
   const { data: challengeRow, error: challengeError } = await supabase
     .from("webauthn_challenges")
     .insert({
       challenge: options.challenge,
-      purpose: "login",
+      purpose: challengePurpose,
       expires_at: expiresAt,
       authorized: false,
     })

@@ -191,6 +191,12 @@ export const stepUpOptionsSchema = z.union([
       agent_id: z.string().uuid(),
     })
     .strict(),
+  z
+    .object({
+      purpose: z.literal("step_up"),
+      action: z.literal("register_invite"),
+    })
+    .strict(),
 ]);
 
 const agentSlugSchema = z
@@ -252,6 +258,7 @@ export const inviteSchema = z
   .object({
     assertion: webauthnCredentialPayloadSchema,
     challenge_id: z.string().uuid(),
+    binding: z.string().min(1).max(4096),
   })
   .strict();
 

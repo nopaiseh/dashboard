@@ -148,6 +148,39 @@ export async function issueAgentToken(
     return { ok: false, status: 404, error: "agent not found" };
   }
 
+  const raw = generateAgentBearerToken();
+  const tokenHash = hashAgentToken(raw);
+
+  // Prefer single-transaction RPC so revoke + insert never leaves an agent with zero tokens.
+  if (typeof supabase.rpc === "function") {
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "issue_agent_token_atomic",
+      {
+        p_agent_id: input.agentId,
+        p_token_hash: tokenHash,
+        p_revoke_previous: input.revokePrevious,
+      },
+    );
+    if (rpcError) {
+      if ((rpcError as { code?: string }).code === "XJ404") {
+        return { ok: false, status: 404, error: "agent not found" };
+      }
+      return { ok: false, status: 500, error: "failed to issue token" };
+    }
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (row && typeof row.id === "string" && typeof row.created_at === "string") {
+      return {
+        ok: true,
+        token: raw,
+        tokenId: row.id,
+        createdAt: row.created_at,
+        agentSlug:
+          typeof row.agent_slug === "string" ? row.agent_slug : agent.slug,
+      };
+    }
+    return { ok: false, status: 500, error: "failed to issue token" };
+  }
+
   if (input.revokePrevious) {
     const now = new Date().toISOString();
     const { error: revokeError } = await supabase
@@ -160,8 +193,6 @@ export async function issueAgentToken(
     }
   }
 
-  const raw = generateAgentBearerToken();
-  const tokenHash = hashAgentToken(raw);
   const { data: row, error: insertError } = await supabase
     .from("agent_tokens")
     .insert({

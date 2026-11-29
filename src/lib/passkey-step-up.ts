@@ -11,7 +11,7 @@ import { verifyLoginAssertion, type StoredCredential } from "@/lib/webauthn";
 export async function consumePasskeyAssertion(input: {
   supabase: SupabaseClient;
   challengeId: string;
-  purpose: "login" | "step_up" | "register";
+  purpose: "login" | "step_up" | "register" | "owner_step_up" | "register_invite";
   itemId?: string | null;
   assertion: unknown;
 }): Promise<
@@ -66,10 +66,19 @@ export async function consumePasskeyAssertion(input: {
     return { ok: false, status: 401, error: "passkey verification failed" };
   }
 
-  await input.supabase
-    .from("webauthn_credentials")
-    .update({ counter: verification.authenticationInfo.newCounter })
-    .eq("credential_id", credentialId);
+  const newCounter = verification.authenticationInfo.newCounter;
+  if (newCounter > 0) {
+    const { error: counterError } = await input.supabase
+      .from("webauthn_credentials")
+      .update({ counter: newCounter })
+      .eq("credential_id", credentialId)
+      .lt("counter", newCounter);
+    if (counterError) {
+      console.error("[webauthn] failed to update credential counter", {
+        code: (counterError as { code?: string }).code ?? "unknown",
+      });
+    }
+  }
 
   return { ok: true, credentialId };
 }

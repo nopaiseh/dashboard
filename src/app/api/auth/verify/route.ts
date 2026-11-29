@@ -79,7 +79,8 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!credential) {
-    return rejectFailure(supabase, ip, credentialId);
+    // Do not write attacker-supplied unknown credential_id to login_attempts.
+    return rejectFailure(supabase, ip);
   }
 
   let verification;
@@ -97,19 +98,31 @@ export async function POST(request: Request) {
     return rejectFailure(supabase, ip, credentialId);
   }
 
-  await supabase
-    .from("webauthn_credentials")
-    .update({ counter: verification.authenticationInfo.newCounter })
-    .eq("credential_id", credentialId);
+  const newCounter = verification.authenticationInfo.newCounter;
+  if (newCounter > 0) {
+    const { error: counterError } = await supabase
+      .from("webauthn_credentials")
+      .update({ counter: newCounter })
+      .eq("credential_id", credentialId)
+      .lt("counter", newCounter);
+    if (counterError) {
+      console.error("[webauthn] failed to update login credential counter", {
+        code: (counterError as { code?: string }).code ?? "unknown",
+      });
+    }
+  }
 
   await recordLoginSuccess(supabase, ip, credentialId);
 
-  const token = await createSessionToken();
+  const now = new Date();
+  const token = await createSessionToken(now);
   const response = NextResponse.json({ ok: true });
   response.cookies.set(
     SESSION_COOKIE_NAME,
     token,
-    sessionCookieOptions(sessionTtlSeconds(Math.floor(Date.now() / 1000))),
+    sessionCookieOptions(
+      sessionTtlSeconds(Math.floor(now.getTime() / 1000), now),
+    ),
   );
   return response;
 }

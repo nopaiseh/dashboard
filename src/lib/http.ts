@@ -35,11 +35,19 @@ export function jsonOkNoStore<T>(
 }
 
 export function clientIp(request: Request): string {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    return vercelForwarded.split(",")[0]?.trim() || "unknown";
+  }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     return forwarded.split(",")[0]?.trim() || "unknown";
   }
-  return request.headers.get("x-real-ip") || "unknown";
+  return "unknown";
 }
 
 export const NOINDEX_HEADERS = {

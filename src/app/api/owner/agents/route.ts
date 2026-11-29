@@ -5,7 +5,7 @@ import {
   listAgentsWithTokens,
 } from "@/lib/owner-agent-tokens";
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
-import { assertSameOrigin } from "@/lib/origin";
+import { assertSameOrigin, assertSameOriginGet } from "@/lib/origin";
 import { consumePasskeyAssertion } from "@/lib/passkey-step-up";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { requireRequest } from "@/lib/require-request";
@@ -17,8 +17,12 @@ const OWNER_TOKEN_RATE_LIMIT = 20;
 const OWNER_TOKEN_RATE_WINDOW_MS = 60_000;
 
 /** GET /api/owner/agents — 姐妹 + 令牌状态（无哈希/明文）。 */
-export async function GET() {
+export async function GET(request: Request) {
   await requireRequest();
+  const origin = assertSameOriginGet(request);
+  if (!origin.ok) {
+    return jsonError(403, origin.error);
+  }
   const session = await requireSession();
   if (!session.ok) {
     return jsonError(session.status, session.error);
@@ -84,7 +88,7 @@ export async function POST(request: Request) {
   const passkey = await consumePasskeyAssertion({
     supabase,
     challengeId: parsed.data.challenge_id,
-    purpose: "login",
+    purpose: "owner_step_up",
     assertion: parsed.data.assertion,
   });
   if (!passkey.ok) {

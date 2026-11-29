@@ -72,7 +72,9 @@ describe("decision API", () => {
             }),
           }),
           update: () => ({
-            eq: () => Promise.resolve({ error: null }),
+            eq: () => ({
+              lt: () => Promise.resolve({ error: null }),
+            }),
           }),
         }),
         rpc: vi.fn(),
@@ -153,7 +155,9 @@ describe("decision API", () => {
             }),
           }),
           update: () => ({
-            eq: () => Promise.resolve({ error: null }),
+            eq: () => ({
+              lt: () => Promise.resolve({ error: null }),
+            }),
           }),
         }),
         rpc,

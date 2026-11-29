@@ -17,7 +17,25 @@ interface Bucket {
   resetAt: number;
 }
 
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, Bucket>();
+
+function pruneBuckets(now: number): void {
+  for (const [k, v] of buckets) {
+    if (v.resetAt <= now) {
+      buckets.delete(k);
+    }
+  }
+  if (buckets.size >= MAX_BUCKETS) {
+    const excess = buckets.size - MAX_BUCKETS + 1;
+    let removed = 0;
+    for (const k of buckets.keys()) {
+      buckets.delete(k);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+}
 
 export function checkRateLimit(
   key: string,
@@ -27,6 +45,9 @@ export function checkRateLimit(
 ): RateLimitResult {
   const existing = buckets.get(key);
   if (!existing || existing.resetAt <= now) {
+    if (buckets.size >= MAX_BUCKETS) {
+      pruneBuckets(now);
+    }
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return {
       allowed: true,

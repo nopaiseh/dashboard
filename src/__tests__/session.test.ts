@@ -130,6 +130,26 @@ describe("session absolute max + sliding renew", () => {
     expect(await touchSessionToken(renewed, pastAbsolute)).toBeNull();
   });
 
+  it("preserves jti across touchSessionToken and rejects prefetch;prerender as activity", async () => {
+    const issuedAt = new Date("2025-01-01T00:00:00.000Z");
+    const token = await createSessionToken(issuedAt);
+    const verified = await verifySessionToken(token, issuedAt);
+    expect(typeof verified?.jti).toBe("string");
+    expect(verified?.jti?.length).toBeGreaterThan(0);
+
+    const later = new Date("2025-01-01T00:05:00.000Z");
+    const renewed = await touchSessionToken(token, later);
+    const verifiedRenewed = await verifySessionToken(renewed!, later);
+    expect(verifiedRenewed?.jti).toBe(verified?.jti);
+
+    const { isSessionActivityRequest } = await import("@/lib/session");
+    expect(
+      isSessionActivityRequest(
+        new Headers({ "sec-purpose": "prefetch;prerender" }),
+      ),
+    ).toBe(false);
+  });
+
   it("rejects tokens without iat as expired", async () => {
     const nowSec = Math.floor(Date.now() / 1000);
     const token = await signWithoutIat(nowSec);
