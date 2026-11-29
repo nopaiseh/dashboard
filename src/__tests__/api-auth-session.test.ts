@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decodeJwt } from "jose";
 import {
   SESSION_ABSOLUTE_MAX,
   SESSION_COOKIE_NAME,
   SESSION_IDLE_MS,
   createSessionToken,
   sessionExpiresAtMs,
+  sessionTtlSeconds,
   verifySessionToken,
 } from "@/lib/session";
 
@@ -197,5 +199,108 @@ describe("GET/POST /api/auth/session", () => {
       }),
     );
     expect(postRes.status).toBe(403);
+  });
+
+  it("returns 403 when Origin is missing or null", async () => {
+    const token = await createSessionToken();
+    mockCookies(token);
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => {},
+    }));
+
+    const { GET, POST } = await import("@/app/api/auth/session/route");
+
+    for (const headers of [new Headers(), new Headers({ origin: "null" })]) {
+      expect(
+        (
+          await GET(
+            new Request("https://nopaiseh.com/api/auth/session", { headers }),
+          )
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await POST(
+            new Request("https://nopaiseh.com/api/auth/session", {
+              method: "POST",
+              headers,
+            }),
+          )
+        ).status,
+      ).toBe(403);
+    }
+  });
+
+  it("POST near absolute cap returns capped expiresAt and cookie maxAge/exp", async () => {
+    const remainingMs = 8 * 60 * 1000;
+    const now = Date.now();
+    const iatSec = Math.floor((now + remainingMs - SESSION_ABSOLUTE_MAX) / 1000);
+    const token = await createSessionToken(new Date(now), iatSec);
+    mockCookies(token);
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => {},
+    }));
+
+    const { POST } = await import("@/app/api/auth/session/route");
+    const res = await POST(
+      new Request("https://nopaiseh.com/api/auth/session", {
+        method: "POST",
+        headers: { origin: ORIGIN },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { expiresAt: number };
+    const absoluteDeadline = iatSec * 1000 + SESSION_ABSOLUTE_MAX;
+    expect(body.expiresAt).toBe(absoluteDeadline);
+    expect(body.expiresAt - now).toBeLessThan(SESSION_IDLE_MS);
+
+    const setCookie = res.headers.getSetCookie?.() ?? [];
+    const cookieLine =
+      setCookie.find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`)) ??
+      res.headers.get("set-cookie") ??
+      "";
+    expect(cookieLine.toLowerCase()).toContain("httponly");
+    expect(cookieLine.toLowerCase()).toContain("secure");
+    expect(cookieLine.toLowerCase()).toMatch(/samesite=strict/);
+    const maxAgeMatch = cookieLine.match(/Max-Age=(\d+)/i);
+    expect(maxAgeMatch).not.toBeNull();
+    const maxAge = Number(maxAgeMatch![1]);
+    expect(maxAge).toBeLessThan(Math.floor(SESSION_IDLE_MS / 1000));
+    expect(maxAge).toBeGreaterThan(0);
+    expect(Math.abs(maxAge - sessionTtlSeconds(iatSec))).toBeLessThanOrEqual(2);
+
+    const tokenMatch = cookieLine.match(
+      new RegExp(`${SESSION_COOKIE_NAME}=([^;]+)`),
+    );
+    expect(tokenMatch).not.toBeNull();
+    const renewed = decodeURIComponent(tokenMatch![1]!);
+    expect(decodeJwt(renewed).exp).toBe(
+      iatSec + Math.floor(SESSION_ABSOLUTE_MAX / 1000),
+    );
+  });
+
+  it("POST Set-Cookie uses HttpOnly Secure SameSite=Strict", async () => {
+    const token = await createSessionToken();
+    mockCookies(token);
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => {},
+    }));
+
+    const { POST } = await import("@/app/api/auth/session/route");
+    const res = await POST(
+      new Request("https://nopaiseh.com/api/auth/session", {
+        method: "POST",
+        headers: { origin: ORIGIN },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const setCookie = res.headers.getSetCookie?.() ?? [];
+    const cookieLine =
+      setCookie.find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`)) ??
+      res.headers.get("set-cookie") ??
+      "";
+    expect(cookieLine.toLowerCase()).toContain("httponly");
+    expect(cookieLine.toLowerCase()).toContain("secure");
+    expect(cookieLine.toLowerCase()).toMatch(/samesite=strict/);
   });
 });

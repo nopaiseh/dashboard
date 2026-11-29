@@ -5,6 +5,7 @@ import {
   SESSION_IDLE_MS,
   createSessionToken,
   isSessionActivityRequest,
+  sessionTtlSeconds,
   touchSessionToken,
   verifySessionToken,
 } from "@/lib/session";
@@ -116,6 +117,11 @@ describe("session absolute max + sliding renew", () => {
     // 模拟滑动续期：lastActivity 新，iat 仍为首次登录
     const renewed = await createSessionToken(nearExpiry, iatSec);
     expect(await verifySessionToken(renewed, nearExpiry)).not.toBeNull();
+    // JWT exp 与 cookie TTL 受绝对上限约束（约 60s，而非满 30min）
+    expect(sessionTtlSeconds(iatSec, nearExpiry)).toBe(60);
+    expect(decodeJwt(renewed).exp).toBe(
+      Math.floor(nearExpiry.getTime() / 1000) + 60,
+    );
 
     const pastAbsolute = new Date(
       issuedAt.getTime() + SESSION_ABSOLUTE_MAX + 1000,

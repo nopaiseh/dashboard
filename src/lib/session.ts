@@ -45,10 +45,26 @@ function secretKey(): Uint8Array {
 }
 
 /**
+ * Cookie maxAge / JWT 剩余寿命（秒）：`min(闲置窗口, 距绝对上限剩余)`。
+ * 近 7 天上限时不得再签发满 30 分钟。
+ */
+export function sessionTtlSeconds(
+  iatSeconds: number,
+  now: Date = new Date(),
+): number {
+  const nowSec = Math.floor(now.getTime() / 1000);
+  const idleSeconds = Math.floor(SESSION_IDLE_MS / 1000);
+  const remainingAbsolute =
+    iatSeconds + Math.floor(SESSION_ABSOLUTE_MAX / 1000) - nowSec;
+  return Math.max(0, Math.min(idleSeconds, remainingAbsolute));
+}
+
+/**
  * 签发会话。`issuedAtSeconds` 为首次登录时间（unix 秒）；
  * 滑动续期传入原 iat，不得改写。
  *
  * 显式带 typ=session，且不设 aud / purpose，避免与 step-up 绑定串等混淆。
+ * JWT `exp` = now + sessionTtlSeconds(iat)（闲置与绝对上限取较短）。
  */
 export async function createSessionToken(
   now: Date = new Date(),
@@ -56,6 +72,7 @@ export async function createSessionToken(
 ): Promise<string> {
   const lastActivity = Math.floor(now.getTime() / 1000);
   const iat = issuedAtSeconds ?? lastActivity;
+  const ttl = sessionTtlSeconds(iat, now);
   return new SignJWT({
     sub: "owner",
     typ: SESSION_TYP,
@@ -63,7 +80,7 @@ export async function createSessionToken(
   } satisfies Omit<SessionPayload, "iat"> & { typ: typeof SESSION_TYP } & JWTPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt(iat)
-    .setExpirationTime(lastActivity + Math.floor(SESSION_IDLE_MS / 1000))
+    .setExpirationTime(lastActivity + ttl)
     .sign(secretKey());
 }
 

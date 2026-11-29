@@ -7,13 +7,20 @@ import {
 } from "@/lib/security-headers";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_IDLE_MS,
   isSessionActivityRequest,
   sessionCookieOptions,
+  sessionTtlSeconds,
   touchSessionToken,
   verifySessionToken,
 } from "@/lib/session";
 import { isSessionSecretConfigured } from "@/lib/env";
+
+function clearSessionCookie(res: NextResponse): void {
+  res.cookies.set(SESSION_COOKIE_NAME, "", {
+    ...sessionCookieOptions(0),
+    maxAge: 0,
+  });
+}
 
 const PUBLIC_PATHS = new Set([
   "/login",
@@ -153,18 +160,14 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!authed) {
-    if (pathname.startsWith("/api/")) {
-      return withSecurity(
-        request,
-        NextResponse.json({ error: "unauthorized" }, { status: 401 }),
-        nonce,
-      );
+    const unauthorized = pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "unauthorized" }, { status: 401 })
+      : NextResponse.redirect(new URL("/login", request.url));
+    // 过期/无效会话：清掉 cookie，避免浏览器一直带着死 token
+    if (token) {
+      clearSessionCookie(unauthorized);
     }
-    return withSecurity(
-      request,
-      NextResponse.redirect(new URL("/login", request.url)),
-      nonce,
-    );
+    return withSecurity(request, unauthorized, nonce);
   }
 
   const response = withSecurity(request, nextWithNonce(request, nonce), nonce);
@@ -179,11 +182,14 @@ export async function proxy(request: NextRequest) {
     try {
       const refreshed = await touchSessionToken(token);
       if (refreshed) {
-        response.cookies.set(
-          SESSION_COOKIE_NAME,
-          refreshed,
-          sessionCookieOptions(Math.floor(SESSION_IDLE_MS / 1000)),
-        );
+        const session = await verifySessionToken(refreshed);
+        if (session) {
+          response.cookies.set(
+            SESSION_COOKIE_NAME,
+            refreshed,
+            sessionCookieOptions(sessionTtlSeconds(session.iat)),
+          );
+        }
       }
     } catch {
       // 续期失败不影响放行；下次请求再试

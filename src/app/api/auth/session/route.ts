@@ -5,9 +5,9 @@ import { assertSameOrigin } from "@/lib/origin";
 import { requireRequest } from "@/lib/require-request";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_IDLE_MS,
   sessionCookieOptions,
   sessionExpiresAtMs,
+  sessionTtlSeconds,
   touchSessionToken,
   verifySessionToken,
 } from "@/lib/session";
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   response.cookies.set(
     SESSION_COOKIE_NAME,
     refreshed,
-    sessionCookieOptions(Math.floor(SESSION_IDLE_MS / 1000)),
+    sessionCookieOptions(sessionTtlSeconds(session.iat)),
   );
   return response;
 }

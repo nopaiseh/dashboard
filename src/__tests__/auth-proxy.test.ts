@@ -417,7 +417,16 @@ describe("unauthenticated access / proxy hardening", () => {
       url: "http://localhost/api/dashboard",
       headers: new Headers(),
     } as unknown as import("next/server").NextRequest;
-    expect((await proxy(apiReq)).status).toBe(401);
+    const apiRes = await proxy(apiReq);
+    expect(apiRes.status).toBe(401);
+    expect(hasSessionSetCookie(apiRes)).toBe(true);
+    const apiCookie =
+      (apiRes.headers.getSetCookie?.() ?? []).find((c) =>
+        c.startsWith(`${SESSION_COOKIE_NAME}=`),
+      ) ??
+      apiRes.headers.get("set-cookie") ??
+      "";
+    expect(apiCookie.toLowerCase()).toMatch(/max-age=0/);
 
     const pageReq = {
       nextUrl: new URL("http://localhost/pending"),
@@ -431,6 +440,14 @@ describe("unauthenticated access / proxy hardening", () => {
     const pageRes = await proxy(pageReq);
     expect(pageRes.status).toBe(307);
     expect(pageRes.headers.get("location")).toBe("http://localhost/login");
+    expect(hasSessionSetCookie(pageRes)).toBe(true);
+    const pageCookie =
+      (pageRes.headers.getSetCookie?.() ?? []).find((c) =>
+        c.startsWith(`${SESSION_COOKIE_NAME}=`),
+      ) ??
+      pageRes.headers.get("set-cookie") ??
+      "";
+    expect(pageCookie.toLowerCase()).toMatch(/max-age=0/);
   });
 
   it("rejects session past absolute max (7d)", async () => {
