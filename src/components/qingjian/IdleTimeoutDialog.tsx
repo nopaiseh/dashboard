@@ -1,0 +1,173 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  IDLE_CONTINUE_LABEL,
+  IDLE_LOGOUT_NOW_LABEL,
+  IDLE_TIMEOUT_BODY,
+  IDLE_TIMEOUT_TITLE,
+} from "@/lib/ui/labels";
+import {
+  formatCountdown,
+  shouldAnnounceCountdown,
+} from "@/lib/ui/session-client";
+
+const emptySubscribe = () => () => undefined;
+
+export function IdleTimeoutDialog({
+  open,
+  remainingMs,
+  busy = false,
+  onContinue,
+  onLogoutNow,
+  /** 测试用：跳过 portal，便于 renderToStaticMarkup。 */
+  disablePortal = false,
+}: {
+  open: boolean;
+  remainingMs: number;
+  busy?: boolean;
+  onContinue: () => void;
+  onLogoutNow: () => void;
+  disablePortal?: boolean;
+}) {
+  const titleId = useId();
+  const descId = useId();
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const announcedSecRef = useRef<number | null>(null);
+  const [liveText, setLiveText] = useState("");
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
+  const countdown = formatCountdown(remainingMs);
+
+  useEffect(() => {
+    if (!open) {
+      announcedSecRef.current = null;
+      queueMicrotask(() => setLiveText(""));
+      return;
+    }
+    if (shouldAnnounceCountdown(remainingMs, announcedSecRef.current)) {
+      const sec = Math.max(0, Math.ceil(remainingMs / 1000));
+      announcedSecRef.current = sec;
+      const text = `剩余 ${countdown}`;
+      queueMicrotask(() => setLiveText(text));
+    }
+  }, [open, remainingMs, countdown]);
+
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocused.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    queueMicrotask(() => continueRef.current?.focus());
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (!busy) onContinue();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      const list = Array.from(focusables).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement,
+      );
+      if (list.length === 0) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      previouslyFocused.current?.focus?.();
+    };
+  }, [open, busy, onContinue]);
+
+  const onOverlayDown = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      // 点击遮罩等同继续使用（与 Esc 一致），避免误关却忘续期
+      if (e.target === e.currentTarget && !busy) onContinue();
+    },
+    [busy, onContinue],
+  );
+
+  if (!open) return null;
+  if (!disablePortal && !isClient) return null;
+
+  const dialog = (
+    <div
+      className="qj-overlay qj-idleOverlay"
+      role="presentation"
+      onMouseDown={onOverlayDown}
+    >
+      <div
+        ref={dialogRef}
+        className="qj-sheet qj-idleSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+      >
+        <div className="qj-handle" aria-hidden="true" />
+        <h2 id={titleId}>{IDLE_TIMEOUT_TITLE}</h2>
+        <p id={descId} className="qj-what">
+          {IDLE_TIMEOUT_BODY}
+        </p>
+        <p className="qj-idleCountdown" role="timer" aria-atomic="true">
+          {countdown}
+        </p>
+        <p className="qj-visuallyHidden" aria-live="polite">
+          {liveText}
+        </p>
+        <div className="qj-actions qj-idleActions">
+          <button
+            ref={continueRef}
+            type="button"
+            className="qj-btn"
+            onClick={onContinue}
+            disabled={busy}
+          >
+            <span className="qj-btnRow">
+              {busy ? "续期中…" : IDLE_CONTINUE_LABEL}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="qj-btn qj-btnGhost qj-idleLogoutBtn"
+            onClick={onLogoutNow}
+            disabled={busy}
+          >
+            <span className="qj-btnRow">{IDLE_LOGOUT_NOW_LABEL}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (disablePortal) return dialog;
+  return createPortal(dialog, document.body);
+}

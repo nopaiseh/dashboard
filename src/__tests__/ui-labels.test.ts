@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTION_LABELS,
+  IDLE_LOGIN_HINT,
+  IDLE_TIMEOUT_TITLE,
   INVALIDATED_APPROVAL_LABEL,
   KIND_LABELS,
   LOCKOUT_MESSAGE,
+  LOGOUT_LABEL,
   NAV_TABS,
   STATUS_LABELS,
 } from "@/lib/ui/labels";
@@ -35,5 +38,8 @@ describe("ui labels", () => {
     expect(ACTION_LABELS.update).toBe("更新");
     expect(INVALIDATED_APPROVAL_LABEL).toContain("原批准已失效");
     expect(LOCKOUT_MESSAGE).toContain("15 分钟");
+    expect(LOGOUT_LABEL).toBe("登出");
+    expect(IDLE_TIMEOUT_TITLE).toContain("自动登出");
+    expect(IDLE_LOGIN_HINT).toContain("30 分钟");
   });
 });

@@ -8,13 +8,28 @@ import {
   useTransition,
 } from "react";
 import {
+  IDLE_LOGIN_HINT,
   LOCKOUT_MESSAGE,
   REGISTER_INVITE_ERROR,
   REGISTER_INVITE_SUCCESS,
 } from "@/lib/ui/labels";
 import { readAndClearInviteFromLocation } from "@/lib/ui/device-invite";
-import { loginWithPasskey, registerWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
+import {
+  loginWithPasskey,
+  registerWithPasskey,
+  PasskeyError,
+} from "@/lib/ui/passkey-client";
 import { FingerprintIcon } from "./FingerprintIcon";
+
+function readIdleReasonFromLocation(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("reason") === "idle";
+  } catch {
+    return false;
+  }
+}
 
 const emptySubscribe = () => () => undefined;
 
@@ -32,10 +47,13 @@ export function LoginForm({
   inviteTokenForTest = null,
   /** 测试用：直接展示登记错误。 */
   initialRegisterError = null,
+  /** 测试用：直接展示闲置登出提示。 */
+  idleReasonForTest = null,
 }: {
   siteName: string;
   inviteTokenForTest?: string | null;
   initialRegisterError?: string | null;
+  idleReasonForTest?: boolean | null;
 }) {
   const router = useRouter();
   const isClient = useIsClient();
@@ -46,9 +64,21 @@ export function LoginForm({
   );
   const [registerDone, setRegisterDone] = useState(false);
   const [invite, setInvite] = useState<string | null>(inviteTokenForTest);
+  const [idleHint, setIdleHint] = useState(idleReasonForTest === true);
   const [pending, startTransition] = useTransition();
   const [registerPending, startRegister] = useTransition();
-  const inviteBootstrapped = useRefBootstrap(isClient, inviteTokenForTest, setInvite);
+  const inviteBootstrapped = useRefBootstrap(
+    isClient,
+    inviteTokenForTest,
+    setInvite,
+  );
+
+  useEffect(() => {
+    if (!isClient || idleReasonForTest != null) return;
+    queueMicrotask(() => {
+      setIdleHint(readIdleReasonFromLocation());
+    });
+  }, [isClient, idleReasonForTest]);
 
   function onLogin() {
     setError(null);
@@ -89,9 +119,10 @@ export function LoginForm({
     });
   }
 
-  const showRegister = inviteTokenForTest != null
-    ? Boolean(invite)
-    : inviteBootstrapped && Boolean(invite);
+  const showRegister =
+    inviteTokenForTest != null
+      ? Boolean(invite)
+      : inviteBootstrapped && Boolean(invite);
 
   return (
     <div className={"qj-login"}>
@@ -108,6 +139,11 @@ export function LoginForm({
           />
           <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </h1>
+        {idleHint ? (
+          <p className={"qj-loginIdleHint"} role="status">
+            {IDLE_LOGIN_HINT}
+          </p>
+        ) : null}
         {locked ? (
           <p className={"qj-lockMsg"} role="status">
             {LOCKOUT_MESSAGE}
