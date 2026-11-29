@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { NopaisehWordmarkSimple } from "@/components/brand";
 import type { Counts } from "@/lib/read";
 import { formatHeaderDate } from "@/lib/ui/format";
 import { NAV_TABS, type NavTabId } from "@/lib/ui/labels";
@@ -61,8 +62,9 @@ export function TopNav({
   return (
     <header className={"qj-top"}>
       <div className={"qj-brandRow"}>
-        <Link href="/" className={"qj-brand"}>
-          {siteName}
+        <Link href="/" className={"qj-brand"} aria-label="nopaiseh">
+          <NopaisehWordmarkSimple className="qj-wordmarkSimple" title="nopaiseh" />
+          <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </Link>
         <div className={"qj-meta"}>{formatHeaderDate()}</div>
       </div>

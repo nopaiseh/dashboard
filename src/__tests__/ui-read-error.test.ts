@@ -85,6 +85,7 @@ describe("ReadError boundary UI", () => {
       expect(html).toContain("qj-app");
       expect(html).toContain("qj-top");
       expect(html).toContain("qj-brand");
+      expect(html).toContain('aria-label="nopaiseh"');
       expect(html).toContain("暂时读不到数据");
       expect(html).toContain("重试");
       expect(html.match(/<main/g)?.length ?? 0).toBe(1);
@@ -109,7 +110,7 @@ describe("AppShell landmark", () => {
         {
           active: "today",
           counts: null,
-          siteName: "玄机阁",
+          siteName: "nopaiseh",
         } as ComponentProps<typeof AppShell>,
         createElement("p", null, "内容"),
       ),

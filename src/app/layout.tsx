@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "玄机阁",
+  title: "nopaiseh",
   description: "私人事务面板",
+  applicationName: "nopaiseh",
+  appleWebApp: {
+    title: "nopaiseh",
+  },
   robots: {
     index: false,
     follow: false,

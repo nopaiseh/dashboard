@@ -20,7 +20,7 @@
 
 .qj-brandRow {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem 1.25rem 0.35rem;
@@ -30,11 +30,35 @@
 }
 
 .qj-brand {
-  font-family: var(--qj-font-display);
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--qj-ink);
+  display: inline-flex;
+  align-items: center;
+  color: #1b4332;
+  line-height: 0;
+}
+
+.qj-wordmarkSimple {
+  display: block;
+  height: 28px;
+  width: auto;
+  color: #1b4332;
+}
+
+@media (max-width: 640px) {
+  .qj-wordmarkSimple {
+    height: 24px;
+  }
+}
+
+.qj-visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .qj-meta {
@@ -215,11 +239,27 @@
 }
 
 .qj-loginBrand {
-  font-family: var(--qj-font-display);
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--qj-ink);
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #1b4332;
+  line-height: 0;
+}
+
+.qj-wordmarkFull {
+  display: block;
+  height: 88px;
+  width: auto;
+  max-width: 80vw;
+  color: #1b4332;
+}
+
+@media (max-width: 640px) {
+  .qj-wordmarkFull {
+    height: auto;
+    width: min(80vw, 320px);
+  }
 }
 
 .qj-passkeyBtn {

@@ -1,4 +1,4 @@
-# 玄机阁 dashboard
+# nopaiseh dashboard
 
 desk.nopaiseh.com — 私人事务面板（待批、待办、待回音、搁置、姐妹分栏、每日小结）。
 

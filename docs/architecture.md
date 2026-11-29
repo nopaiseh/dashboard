@@ -1,4 +1,4 @@
-# 玄机阁架构说明
+# nopaiseh 架构说明
 
 私人事务面板后端骨架。部署目标：Vercel（函数区 `sin1` / 新加坡），主域名 `nopaiseh.com`（过渡期仍服务 `desk.nopaiseh.com`）。数据库为独立 Supabase 项目 `ifirvlbeaookzhvvcdzs`。浏览器端不持有任何数据库密钥；全部数据访问经 Next.js Route Handlers 使用 **service role**。
 
