@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTION_LABELS,
+  IDLE_GOT_IT_LABEL,
   IDLE_LOGIN_HINT,
   IDLE_TIMEOUT_BODY_ABSOLUTE,
   IDLE_TIMEOUT_TITLE,
@@ -45,5 +46,6 @@ describe("ui labels", () => {
     expect(IDLE_TIMEOUT_TITLE).toContain("自动登出");
     expect(IDLE_LOGIN_HINT).toContain("30 分钟");
     expect(IDLE_TIMEOUT_BODY_ABSOLUTE).toMatch(/7 天/);
+    expect(IDLE_GOT_IT_LABEL).toBe("知道了");
   });
 });

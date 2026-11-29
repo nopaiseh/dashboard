@@ -1,0 +1,287 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { createElement } from "react";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SessionIdleGuard } from "@/components/qingjian/SessionIdleGuard";
+import {
+  IDLE_CONTINUE_LABEL,
+  IDLE_GOT_IT_LABEL,
+  IDLE_TIMEOUT_BODY,
+  IDLE_TIMEOUT_BODY_ABSOLUTE,
+  IDLE_TIMEOUT_TITLE,
+} from "@/lib/ui/labels";
+import {
+  resetRedirectGateForTest,
+  resetSessionChannelForTest,
+} from "@/lib/ui/session-client";
+
+const FIXED_NOW = 1_700_000_000_000;
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function findButtonByText(text: string): HTMLButtonElement | null {
+  const buttons = Array.from(document.querySelectorAll("button"));
+  return (
+    buttons.find((b) => b.textContent?.replace(/\s+/g, "") === text) ?? null
+  );
+}
+
+describe("SessionIdleGuard integration", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let fetchMock: ReturnType<typeof vi.fn>;
+  let assign: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    // React 19：happy-dom 下需声明 act 环境，避免异步更新误报
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(FIXED_NOW);
+    resetRedirectGateForTest();
+    resetSessionChannelForTest();
+
+    assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        pathname: "/",
+        href: "http://localhost/",
+        origin: "http://localhost",
+        assign,
+      },
+    });
+
+    fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    resetRedirectGateForTest();
+    resetSessionChannelForTest();
+    document.body.innerHTML = "";
+  });
+
+  async function flush() {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  it("(a) near idle expiry: warn → 「继续使用」renews and closes", async () => {
+    const expiresAt = FIXED_NOW + 90_000;
+    const renewedExpiresAt = FIXED_NOW + 30 * 60_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "POST") {
+          return jsonResponse({ expiresAt: renewedExpiresAt });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    expect(document.body.textContent).toContain(IDLE_TIMEOUT_BODY);
+    expect(document.body.textContent).toContain(IDLE_CONTINUE_LABEL);
+    expect(document.body.textContent).not.toContain(IDLE_GOT_IT_LABEL);
+
+    const continueBtn = findButtonByText(IDLE_CONTINUE_LABEL);
+    expect(continueBtn).not.toBeNull();
+
+    await act(async () => {
+      continueBtn!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    const renewCalls = fetchMock.mock.calls.filter(
+      ([input, init]) =>
+        String(input).includes("/api/auth/session") &&
+        String((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() ===
+          "POST",
+    );
+    expect(renewCalls).toHaveLength(1);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("(b) absolute 7-day cap: 「知道了」dismisses without renew loop", async () => {
+    const expiresAt = FIXED_NOW + 90_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "POST") {
+          // 续期未延长：触达绝对上限
+          return jsonResponse({ expiresAt });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    const continueBtn = findButtonByText(IDLE_CONTINUE_LABEL);
+    expect(continueBtn).not.toBeNull();
+
+    await act(async () => {
+      continueBtn!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(document.body.textContent).toContain(IDLE_TIMEOUT_BODY_ABSOLUTE);
+    expect(document.body.textContent).toContain(IDLE_GOT_IT_LABEL);
+    expect(findButtonByText(IDLE_CONTINUE_LABEL)).toBeNull();
+
+    const gotItBtn = findButtonByText(IDLE_GOT_IT_LABEL);
+    expect(gotItBtn).not.toBeNull();
+
+    const postsBeforeDismiss = fetchMock.mock.calls.filter(
+      ([input, init]) =>
+        String(input).includes("/api/auth/session") &&
+        String((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() ===
+          "POST",
+    ).length;
+    expect(postsBeforeDismiss).toBe(1);
+
+    await act(async () => {
+      gotItBtn!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // 推进倒计时 tick：不应再弹出，也不应再发续期
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    await flush();
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const postsAfter = fetchMock.mock.calls.filter(
+      ([input, init]) =>
+        String(input).includes("/api/auth/session") &&
+        String((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() ===
+          "POST",
+    ).length;
+    expect(postsAfter).toBe(1);
+  });
+
+  it("(c) already expired session logs out and redirects to idle login", async () => {
+    const expiresAt = FIXED_NOW - 1_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/logout") && method === "POST") {
+          return jsonResponse({ ok: true });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    const logoutCalls = fetchMock.mock.calls.filter(([input]) =>
+      String(input).includes("/api/auth/logout"),
+    );
+    expect(logoutCalls.length).toBeGreaterThanOrEqual(1);
+    expect(assign).toHaveBeenCalledWith("/login?reason=idle");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("(d) session API 403 (legacy Safari): silent degrade, no dialog/error", async () => {
+    const appErrors: unknown[][] = [];
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args: unknown[]) => {
+        // 忽略 React act 环境提示；只收集业务侧错误
+        const first = String(args[0] ?? "");
+        if (first.includes("not configured to support act")) return;
+        appErrors.push(args);
+      });
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "GET") {
+          return new Response("forbidden", { status: 403 });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(createElement(SessionIdleGuard, { disableActivity: true }));
+    });
+    // 首轮校准走 queueMicrotask + fetch
+    await flush();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await flush();
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.textContent).not.toContain(IDLE_TIMEOUT_TITLE);
+    expect(document.body.textContent).not.toMatch(/错误|失败|Error/i);
+    expect(assign).not.toHaveBeenCalled();
+    expect(appErrors).toEqual([]);
+    expect(fetchMock).toHaveBeenCalled();
+
+    consoleError.mockRestore();
+  });
+});

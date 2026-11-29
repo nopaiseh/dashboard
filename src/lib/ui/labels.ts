@@ -92,5 +92,7 @@ export const IDLE_TIMEOUT_BODY =
 export const IDLE_TIMEOUT_BODY_ABSOLUTE =
   "登录已达 7 天上限，即将登出，请重新登录";
 export const IDLE_CONTINUE_LABEL = "继续使用";
+/** 已达 7 天绝对上限时主按钮：仅关闭提醒，不续期。 */
+export const IDLE_GOT_IT_LABEL = "知道了";
 export const IDLE_LOGOUT_NOW_LABEL = "立即登出";
 export const IDLE_LOGIN_HINT = "因 30 分钟未操作，已自动登出";

@@ -33,6 +33,7 @@ import { TopNav } from "@/components/qingjian/TopNav";
 import {
   ACCOUNT_MENU_LABEL,
   IDLE_CONTINUE_LABEL,
+  IDLE_GOT_IT_LABEL,
   IDLE_LOGIN_HINT,
   IDLE_LOGOUT_NOW_LABEL,
   IDLE_TIMEOUT_BODY,
@@ -120,7 +121,7 @@ describe("IdleTimeoutDialog", () => {
     expect(html).toContain("aria-modal");
   });
 
-  it("uses absolute-cap copy and does not claim renew extends login", () => {
+  it("uses absolute-cap copy and 「知道了」; does not claim renew extends login", () => {
     const html = renderToStaticMarkup(
       createElement(IdleTimeoutDialog, {
         open: true,
@@ -132,6 +133,8 @@ describe("IdleTimeoutDialog", () => {
       }),
     );
     expect(html).toContain(IDLE_TIMEOUT_BODY_ABSOLUTE);
+    expect(html).toContain(IDLE_GOT_IT_LABEL);
+    expect(html).not.toContain(IDLE_CONTINUE_LABEL);
     expect(html).not.toContain("继续使用可延长登录");
     expect(html).toContain(IDLE_TIMEOUT_TITLE);
   });
