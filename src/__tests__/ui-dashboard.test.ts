@@ -948,9 +948,10 @@ describe("dashboard UI rendering", () => {
         sampleMode: true,
       }),
     );
-    expect(html).toContain("示例数据");
+    expect(html).toContain("示意数据 FAKE");
     expect(html).toContain("普通户口 OA");
     expect(html).toContain("旅行");
+    expect(html).toContain("k-travel");
     expect(html.indexOf("一句话结论")).toBeLessThan(html.indexOf("旅行"));
     expect(html).not.toContain("k-yearGap");
     expect(html).not.toContain("style=");
@@ -965,6 +966,7 @@ describe("dashboard UI rendering", () => {
     );
     expect(html).not.toContain("此页所有数字、日期均为设计稿占位");
     expect(html).toContain("普通户口 OA");
+    expect(html).toContain("k-travel");
     expect(html).not.toContain('class="banner"');
   });
 

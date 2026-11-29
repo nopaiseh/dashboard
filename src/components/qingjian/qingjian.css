@@ -1967,3 +1967,417 @@ details.k-det > summary h2 { margin: 0; }
   .k-bankAlloc .row { grid-template-columns: 1fr auto; }
   .k-bankAlloc .row .bw { grid-column: 1 / -1; order: 3; }
 }
+
+/* —— Dashboard / Travel option C —— */
+.qj-dashDetailHead:has(+ .qj-dash .k-travel) {
+  margin-bottom: 0.15rem;
+}
+.qj-dash .k-travel > .qj-subnav,
+.qj-dash .k-travel .k-travelTabs {
+  margin-top: 0.15rem;
+}
+
+.k-travel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.k-travelHead {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.k-travelTitle {
+  margin: 0;
+  font-family: var(--qj-font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.k-travelLayout {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.k-travelSidebar {
+  position: sticky;
+  top: 4.5rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.65rem 0.55rem;
+  box-shadow: var(--qj-shadow);
+}
+.k-travelSidebarLabel {
+  margin: 0 0.35rem 0.45rem;
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+  font-weight: 600;
+}
+.k-travelTripList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.k-travelTrip {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--qj-ink-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.k-travelTrip:hover { color: var(--qj-ink); background: var(--qj-bg-soft); }
+.k-travelTrip.on {
+  color: var(--qj-green-deep);
+  background: var(--qj-green-soft);
+  font-weight: 600;
+}
+.k-travelTrip:focus-visible {
+  outline: 2px solid var(--qj-green);
+  outline-offset: 1px;
+}
+.k-travelMain { min-width: 0; }
+.k-travelTabPanel { margin-top: 0.75rem; }
+.k-travelPanel { display: flex; flex-direction: column; gap: 0.75rem; }
+.k-travelPanelTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.k-travelCountdown {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--qj-green-deep);
+  font-variant-numeric: tabular-nums;
+}
+.k-travelDl {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.k-travelDl > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.k-travelDl dt {
+  margin: 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+}
+.k-travelDl dd {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.k-travelDlCompact > div {
+  grid-template-columns: 4rem minmax(0, 1fr);
+}
+.k-travelStatusList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+}
+.k-travelStatusList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.k-travelStatusLabel { font-size: 0.875rem; color: var(--qj-ink-muted); }
+.k-travelNote {
+  margin: 0.15rem 0 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.k-travelMuted {
+  margin: 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.875rem;
+}
+.k-travelMeta {
+  margin: 0.25rem 0 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+}
+.k-travelCard {
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.75rem 0.85rem;
+  box-shadow: var(--qj-shadow);
+}
+.k-travelCardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.k-travelCardHead strong { font-size: 0.95rem; }
+.k-travelLegList,
+.k-travelStayList,
+.k-travelCandList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.k-travelMode {
+  display: inline-block;
+  margin-right: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+  font-weight: 600;
+}
+.k-travelService { font-variant-numeric: tabular-nums; }
+.k-travelRef {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+.k-travelAddress {
+  margin: 0.35rem 0 0.55rem;
+  color: var(--qj-ink-muted);
+  font-size: 0.875rem;
+}
+.k-travelDays { display: grid; gap: 1.1rem; }
+.k-travelDayTitle {
+  margin: 0 0 0.55rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.k-travelTimeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.k-travelTimelineItem {
+  display: grid;
+  grid-template-columns: 3.6rem 1.1rem minmax(0, 1fr);
+  gap: 0.35rem 0.45rem;
+  align-items: stretch;
+  min-height: 3.5rem;
+}
+.k-travelTimelineTime {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.k-travelTime {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--qj-ink);
+}
+.k-travelTz {
+  font-size: 0.7rem;
+  color: var(--qj-ink-muted);
+}
+.k-travelTimeOpen {
+  font-size: 0.75rem;
+  color: var(--qj-ink-soft);
+}
+.k-travelTimelineRail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.k-travelTimelineRail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--qj-green) 28%, var(--qj-line));
+}
+.k-travelTimelineItem:first-child .k-travelTimelineRail::before { top: 0.55rem; }
+.k-travelTimelineItem:last-child .k-travelTimelineRail::before { bottom: calc(100% - 0.85rem); }
+.k-travelTimelineDot {
+  position: relative;
+  z-index: 1;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  background: var(--qj-green);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--qj-green) 40%, var(--qj-line));
+}
+.k-travelTimelineCard {
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.55rem;
+  box-shadow: var(--qj-shadow);
+}
+.k-travelDocList,
+.k-travelTodoList,
+.k-travelPackList,
+.k-travelEmergencyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.k-travelDocList { display: grid; gap: 0.45rem; }
+.k-travelDocRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+}
+.k-travelDocRow > div { display: grid; gap: 0.15rem; }
+.k-travelBudgetGrid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.k-travelBudgetGrid > div {
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.7rem 0.8rem;
+}
+.k-travelBudgetGrid dt {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+}
+.k-travelBudgetGrid dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.k-travelTodoList { display: grid; gap: 0.55rem; }
+.k-travelTodo {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: start;
+  padding: 0.65rem 0.75rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+}
+.k-travelTodo.done strong {
+  color: var(--qj-ink-muted);
+  text-decoration: line-through;
+}
+.k-travelTodoMark {
+  color: var(--qj-green-deep);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.k-travelSubhead {
+  margin: 0.35rem 0 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.k-travelPackList {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+.k-travelPackList li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+.k-travelPackList li.done { color: var(--qj-ink-muted); }
+.k-travelEmergencyList { display: grid; gap: 0.45rem; }
+.k-travelEmergencyList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+}
+.k-travelPhone {
+  font-variant-numeric: tabular-nums;
+  color: var(--qj-ink-muted);
+  font-size: 0.875rem;
+}
+.k-travelCandGroup + .k-travelCandGroup { margin-top: 0.85rem; }
+.k-travelPrice {
+  font-variant-numeric: tabular-nums;
+  color: var(--qj-green-deep);
+  font-size: 1rem;
+}
+.k-travelExtras {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .k-travelLayout {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+  .k-travelSidebar {
+    position: static;
+    padding: 0.45rem 0.35rem;
+  }
+  .k-travelSidebarLabel { margin-left: 0.45rem; }
+  .k-travelTripList {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.15rem;
+  }
+  .k-travelTripList::-webkit-scrollbar { display: none; }
+  .k-travelTrip {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 0.45rem 0.7rem;
+  }
+  .k-travelTrip.on {
+    border-bottom-color: var(--qj-green);
+    background: transparent;
+  }
+  .k-travelBudgetGrid { grid-template-columns: 1fr 1fr; }
+  .k-travelBudgetGrid > div:first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+  .k-travelTimelineItem {
+    grid-template-columns: 3.1rem 0.9rem minmax(0, 1fr);
+  }
+  .k-travelBudgetGrid { grid-template-columns: 1fr; }
+  .k-travelBudgetGrid > div:first-child { grid-column: auto; }
+  .k-travelDocRow,
+  .k-travelEmergencyList li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

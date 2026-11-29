@@ -9,6 +9,7 @@ import type {
   DashboardSectionPublic,
 } from "@/lib/dashboard/types";
 import { buildSampleCpfBlocks, C2_CONCLUSION } from "./fixtures/buildSampleCpfBlocks";
+import { buildSampleTravelBlocks } from "./fixtures/buildSampleTravelBlocks";
 
 const NOW = "2026-11-28T00:00:00.000Z";
 const AGENT = "00000000-0000-4000-8000-000000000001";
@@ -35,21 +36,7 @@ export const SAMPLE_DASHBOARD: DashboardReadResult = {
       id: "sec-travel",
       category: "travel",
       sort_order: 0,
-      blocks: [
-        {
-          id: "blk-travel-list",
-          section_id: "sec-travel",
-          block_type: "list",
-          sort_order: 0,
-          payload: {
-            title: "行程备忘（示例）",
-            items: ["京都 4 晚", "大阪 2 晚", "预留一日机动"],
-          },
-          agent_id: AGENT,
-          created_at: NOW,
-          updated_at: NOW,
-        },
-      ],
+      blocks: buildSampleTravelBlocks(),
     }),
     section({
       id: "sec-cpf",
