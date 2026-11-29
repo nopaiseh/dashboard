@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 describe("buildRegistrationOptions", () => {
   beforeEach(() => {
     vi.resetModules();
-    process.env.WEBAUTHN_RP_ID = "desk.nopaiseh.com";
+    process.env.WEBAUTHN_RP_ID = "nopaiseh.com";
     process.env.WEBAUTHN_RP_NAME = "玄机阁";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   it("requires discoverable credentials (residentKey required)", async () => {
     const generateRegistrationOptions = vi.fn().mockResolvedValue({
       challenge: "chal",
-      rp: { name: "玄机阁", id: "desk.nopaiseh.com" },
+      rp: { name: "玄机阁", id: "nopaiseh.com" },
       authenticatorSelection: {
         residentKey: "required",
         requireResidentKey: true,
@@ -39,7 +39,7 @@ describe("buildRegistrationOptions", () => {
       };
       supportedAlgorithmIDs: number[];
     };
-    expect(arg.rpID).toBe("desk.nopaiseh.com");
+    expect(arg.rpID).toBe("nopaiseh.com");
     expect(arg.authenticatorSelection.residentKey).toBe("required");
     expect(arg.authenticatorSelection.userVerification).toBe("required");
     // requireResidentKey 未显式传入时由 SimpleWebAuthn 与 residentKey 对齐

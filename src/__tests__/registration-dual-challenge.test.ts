@@ -10,7 +10,7 @@ describe("register verify dual challenge", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   it("maps second invite complete conflict to 403", async () => {
