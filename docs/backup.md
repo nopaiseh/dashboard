@@ -7,7 +7,7 @@
 工作流：`.github/workflows/database-backup.yml`
 
 - **时间**：每天 UTC 18:00（新加坡时间次日 02:00）；也可手动触发（`workflow_dispatch`）
-- **内容**：Supabase 全库 `roles` + `schema` + `data`（data 使用 `--use-copy`）
+- **内容**：Supabase `roles` + `schema` + **仅 `public` schema 的 data**（`--data-only --use-copy --schema public`）。登录用的是应用自己的 `public.webauthn_*` 表，与 `auth.users` 无外键；`auth` / `storage` 等平台内部数据故意不进备份。
 - **导出校验**：静默检查 `webauthn_credentials`、`items`、`dashboard_blocks` 是否同时出现在 `schema.sql`（`CREATE TABLE`）与 `data.sql`（`COPY`）中
 - **产物**：加密文件 `database-backup.tar.gz.gpg`，artifact 名 `database-backup-<run_id>`，保留 30 天
 - **还原校验（同一次 run）**：`verify-restore` job（`needs: backup`）下载本 run 的 artifact，用 `BACKUP_PASSPHRASE`（fd 3）解密后，在一次性 `postgres:17` scratch 容器中按 **roles → schema → data** 还原，并断言上述核心表存在且行数 > 0。日志只打印各表 `pass`/`fail`，不打印行数或任何行内容；结束后删除明文。
@@ -16,7 +16,7 @@
 
 - **roles.sql**：部分语句会因「角色已存在 / 无法创建或改动 Supabase 托管角色」失败；与业务数据无关，仅在出现其它 `ERROR` 时判失败。
 - **schema.sql**：过滤仅托管环境提供的扩展（如 `supabase_vault`）；应用 `public` 核心表不依赖它们。schema / data 本身使用 `ON_ERROR_STOP=1`。
-- **预创建 stub**：scratch 库会幂等创建 `anon` / `authenticated` / `service_role`、`pgcrypto` / `uuid-ossp`，以及空的 `supabase_realtime` publication（托管 dump 常含 `ALTER PUBLICATION ... ADD TABLE`，但 `CREATE PUBLICATION` 不在 dump 里）。
+- **预创建 stub**：scratch 库会幂等创建 `anon` / `authenticated` / `service_role`、`pgcrypto` / `uuid-ossp`，以及空的 `supabase_realtime` publication（托管 dump 会去掉 `CREATE PUBLICATION`，但仍含 `ALTER PUBLICATION ... OWNER TO` 与 `ADD TABLE`）。
 
 ## 需要配置的仓库 Secrets
 
@@ -48,6 +48,7 @@ gpg -d database-backup.tar.gz.gpg | tar -xz
 # 得到：roles.sql  schema.sql  data.sql
 
 # 2) 预备 scratch 角色、常用扩展，以及托管 dump 会引用的空 publication（与 CI 一致）
+#    CREATE 被 dump 去掉后，仍可能出现 OWNER TO / ADD TABLE。
 psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
