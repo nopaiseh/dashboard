@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LOGOUT_FAILED } from "@/lib/ui/labels";
 import {
   computeIdlePlan,
   didExpiresAtExtend,
@@ -36,6 +37,8 @@ export function SessionIdleGuard({
   const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState(initialSession != null);
   const [absoluteCap, setAbsoluteCap] = useState(false);
+  /** 「立即登出」失败时的行内错误；到期强制登出不走此路径。 */
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   /** 绝对上限下已关闭提醒的 expiresAt，避免循环弹窗。 */
   const [dismissedCapExpiresAt, setDismissedCapExpiresAt] = useState<
     number | null
@@ -111,8 +114,8 @@ export function SessionIdleGuard({
   }, [calibrate]);
 
   /**
-   * 闲置到期 / 立即登出：logout API 失败时仍跳登录页，避免 UI 卡住在已过期会话。
-   * （账户菜单手动登出仍由 logout() 返回 false 提示失败，语义不同。）
+   * 仅闲置到期路径：logout API 失败时仍跳登录页，避免 UI 卡住在已过期会话。
+   * 「立即登出」失败则留在对话框提示重试，不走此强制跳转。
    */
   const forceIdleLogout = useCallback(async () => {
     const ok = await logout({ reason: "idle" });
@@ -186,6 +189,7 @@ export function SessionIdleGuard({
 
   const onContinue = useCallback(async () => {
     if (busy) return;
+    setLogoutError(null);
     // 已达绝对上限：关闭提醒，不再循环弹窗 / 续期
     if (absoluteCap) {
       const current = expiresAtRef.current;
@@ -216,12 +220,15 @@ export function SessionIdleGuard({
   const onLogoutNow = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    setLogoutError(null);
     try {
-      await forceIdleLogout();
+      // 用户主动点「立即登出」：失败则留在对话框提示，勿带闲置文案跳登录
+      const ok = await logout({ reason: "idle" });
+      if (!ok) setLogoutError(LOGOUT_FAILED);
     } finally {
       setBusy(false);
     }
-  }, [busy, forceIdleLogout]);
+  }, [busy]);
 
   // 稳定回调传给对话框，避免倒计时重渲染时身份变化触发焦点 effect
   const handleContinue = useCallback(() => {
@@ -238,6 +245,7 @@ export function SessionIdleGuard({
       remainingMs={plan?.remainingMs ?? 0}
       busy={busy}
       absoluteCap={absoluteCap}
+      error={logoutError}
       onContinue={handleContinue}
       onLogoutNow={handleLogoutNow}
     />
