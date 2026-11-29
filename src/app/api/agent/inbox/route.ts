@@ -4,7 +4,12 @@ import { decryptItemsSensitiveFields } from "@/lib/crypto/fields";
 import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { itemHasFinalDecision } from "@/lib/items-logic";
 import { getServiceClient } from "@/lib/supabase/server";
-import type { ItemEventRow, ItemRow, ItemStatus } from "@/lib/types";
+import {
+  DECISION_STATUSES,
+  type ItemEventRow,
+  type ItemRow,
+  type ItemStatus,
+} from "@/lib/types";
 import { inboxQuerySchema } from "@/lib/validation";
 import { requireRequest } from "@/lib/require-request";
 
@@ -12,7 +17,7 @@ import { requireRequest } from "@/lib/require-request";
 const AGENT_INBOX_EVENT_COLUMNS =
   "id, item_id, actor_type, agent_id, action, option_key, reply_text, verified_at, content_hash, created_at";
 
-const INBOX_ITEMS_LIMIT = 200;
+const DEFAULT_INBOX_LIMIT = 200;
 
 export async function GET(request: Request) {
   await requireRequest();
@@ -29,22 +34,37 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const sinceRaw = url.searchParams.get("since") ?? undefined;
-  const parsed = inboxQuerySchema.safeParse({ since: sinceRaw });
+  const afterIdRaw = url.searchParams.get("after_id") ?? undefined;
+  const limitRaw = url.searchParams.get("limit") ?? undefined;
+  const parsed = inboxQuerySchema.safeParse({
+    since: sinceRaw,
+    after_id: afterIdRaw,
+    limit: limitRaw,
+  });
   if (!parsed.success) {
     return jsonError(400, "invalid query");
   }
 
   const since = parsed.data.since ?? null;
+  const afterId = parsed.data.after_id ?? null;
+  const limit = parsed.data.limit ?? DEFAULT_INBOX_LIMIT;
 
+  // Ascending order (updated_at ASC, id ASC) with keyset pagination so agents
+  // advancing their cursor never skip older decisions when > limit rows exist.
   let query = supabase
     .from("items")
     .select("*")
     .eq("agent_id", auth.agent.agentId)
-    .neq("status", "open")
-    .order("updated_at", { ascending: false })
-    .limit(INBOX_ITEMS_LIMIT);
+    .in("status", [...DECISION_STATUSES])
+    .order("updated_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(limit + 1);
 
-  if (since) {
+  if (since && afterId) {
+    query = query.or(
+      `updated_at.gt.${since},and(updated_at.eq.${since},id.gt.${afterId})`,
+    );
+  } else if (since) {
     query = query.gte("updated_at", since);
   }
 
@@ -53,12 +73,27 @@ export async function GET(request: Request) {
     return jsonError(500, "failed to load inbox");
   }
 
-  const decided = decryptItemsSensitiveFields((items ?? []) as ItemRow[]).filter(
-    (item) => itemHasFinalDecision(item.status as ItemStatus),
+  const rawRows = (items ?? []) as ItemRow[];
+  const hasMore = rawRows.length > limit;
+  const pageRows = hasMore ? rawRows.slice(0, limit) : rawRows;
+
+  const decided = decryptItemsSensitiveFields(pageRows).filter((item) =>
+    itemHasFinalDecision(item.status as ItemStatus),
   );
 
+  const lastRow = pageRows[pageRows.length - 1];
+  const nextCursor =
+    hasMore && lastRow
+      ? { since: lastRow.updated_at, after_id: lastRow.id }
+      : null;
+
   if (decided.length === 0) {
-    return jsonOkNoStore({ since, items: [] });
+    return jsonOkNoStore({
+      since,
+      items: [],
+      has_more: hasMore,
+      next_cursor: nextCursor,
+    });
   }
 
   const itemIds = decided.map((item) => item.id);
@@ -90,5 +125,10 @@ export async function GET(request: Request) {
     };
   });
 
-  return jsonOkNoStore({ since, items: results });
+  return jsonOkNoStore({
+    since,
+    items: results,
+    has_more: hasMore,
+    next_cursor: nextCursor,
+  });
 }

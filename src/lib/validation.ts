@@ -259,6 +259,8 @@ export const inviteSchema = z
 export const inboxQuerySchema = z
   .object({
     since: z.string().datetime().optional(),
+    after_id: z.string().uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
   })
   .strict();
 
