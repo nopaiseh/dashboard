@@ -67,8 +67,8 @@ set +e
 psql "$SCRATCH_DATABASE_URL" -f roles.sql >roles_restore.log 2>&1
 roles_rc=$?
 set -e
-if [ "$roles_rc" -ne 0 ] || grep -Eq '^ERROR:' roles_restore.log; then
-  if grep -E '^ERROR:' roles_restore.log \
+if [ "$roles_rc" -ne 0 ] || grep -Eq '(^|: )ERROR:' roles_restore.log; then
+  if grep -E '(^|: )ERROR:' roles_restore.log \
     | grep -Eiv \
       -e 'already exists' \
       -e 'duplicate_object' \
@@ -79,7 +79,7 @@ if [ "$roles_rc" -ne 0 ] || grep -Eq '^ERROR:' roles_restore.log; then
       -e 'cannot drop' \
     | grep -q .; then
     echo "Unexpected failure while restoring roles.sql" >&2
-    grep -E '^ERROR:' roles_restore.log || true
+    grep -E '(^|: )ERROR:' roles_restore.log || true
     exit 1
   fi
 fi
