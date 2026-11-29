@@ -59,6 +59,14 @@ export function IdleTimeoutDialog({
   const countdown = formatCountdown(remainingMs);
   const body = absoluteCap ? IDLE_TIMEOUT_BODY_ABSOLUTE : IDLE_TIMEOUT_BODY;
 
+  // 用 ref 读最新 busy / onContinue，避免倒计时重渲染时重绑键盘监听并抢回焦点
+  const busyRef = useRef(busy);
+  const onContinueRef = useRef(onContinue);
+  useEffect(() => {
+    busyRef.current = busy;
+    onContinueRef.current = onContinue;
+  }, [busy, onContinue]);
+
   useEffect(() => {
     if (!open) {
       announcedSecRef.current = null;
@@ -73,6 +81,7 @@ export function IdleTimeoutDialog({
     }
   }, [open, remainingMs, countdown]);
 
+  // 仅在对话框打开时聚焦主按钮一次；倒计时 tick / busy 变化不再抢焦点
   useEffect(() => {
     if (!open) return;
     previouslyFocused.current =
@@ -84,7 +93,7 @@ export function IdleTimeoutDialog({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (!busy) onContinue();
+        if (!busyRef.current) onContinueRef.current();
         return;
       }
       if (e.key !== "Tab" || !dialogRef.current) return;
@@ -111,14 +120,16 @@ export function IdleTimeoutDialog({
       document.removeEventListener("keydown", onKey);
       previouslyFocused.current?.focus?.();
     };
-  }, [open, busy, onContinue]);
+  }, [open]);
 
   const onOverlayDown = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       // 点击遮罩等同继续使用（与 Esc 一致），避免误关却忘续期
-      if (e.target === e.currentTarget && !busy) onContinue();
+      if (e.target === e.currentTarget && !busyRef.current) {
+        onContinueRef.current();
+      }
     },
-    [busy, onContinue],
+    [],
   );
 
   if (!open) return null;

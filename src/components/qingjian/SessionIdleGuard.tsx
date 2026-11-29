@@ -110,6 +110,15 @@ export function SessionIdleGuard({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [calibrate]);
 
+  /**
+   * 闲置到期 / 立即登出：logout API 失败时仍跳登录页，避免 UI 卡住在已过期会话。
+   * （账户菜单手动登出仍由 logout() 返回 false 提示失败，语义不同。）
+   */
+  const forceIdleLogout = useCallback(async () => {
+    const ok = await logout({ reason: "idle" });
+    if (!ok) redirectToLogin("idle");
+  }, []);
+
   // 按 expiresAt 安排提醒与到期（定时器回调里更新 now，避免 effect 同步 setState）
   useEffect(() => {
     clearTimers();
@@ -118,7 +127,7 @@ export function SessionIdleGuard({
     const plan = computeIdlePlan(expiresAt, Date.now());
 
     if (plan.msUntilExpire <= 0) {
-      void logout({ reason: "idle" });
+      void forceIdleLogout();
       return clearTimers;
     }
 
@@ -132,11 +141,11 @@ export function SessionIdleGuard({
     }
 
     expireTimer.current = setTimeout(() => {
-      void logout({ reason: "idle" });
+      void forceIdleLogout();
     }, plan.msUntilExpire);
 
     return clearTimers;
-  }, [expiresAt, available, clearTimers]);
+  }, [expiresAt, available, clearTimers, forceIdleLogout]);
 
   const tryRenewFromActivity = useCallback(async () => {
     if (!available || absoluteCap) return;
@@ -187,6 +196,7 @@ export function SessionIdleGuard({
     try {
       const prev = expiresAtRef.current;
       const session = await renewSession();
+      // renewSession：401 → 已跳登录；网络/不可用 → null（静默，对话框保持）
       if (!session) return;
       lastRenewAt.current = Date.now();
       if (prev != null && !didExpiresAtExtend(prev, session.expiresAt)) {
@@ -207,11 +217,20 @@ export function SessionIdleGuard({
     if (busy) return;
     setBusy(true);
     try {
-      await logout({ reason: "idle" });
+      await forceIdleLogout();
     } finally {
       setBusy(false);
     }
-  }, [busy]);
+  }, [busy, forceIdleLogout]);
+
+  // 稳定回调传给对话框，避免倒计时重渲染时身份变化触发焦点 effect
+  const handleContinue = useCallback(() => {
+    void onContinue();
+  }, [onContinue]);
+
+  const handleLogoutNow = useCallback(() => {
+    void onLogoutNow();
+  }, [onLogoutNow]);
 
   return (
     <IdleTimeoutDialog
@@ -219,8 +238,8 @@ export function SessionIdleGuard({
       remainingMs={plan?.remainingMs ?? 0}
       busy={busy}
       absoluteCap={absoluteCap}
-      onContinue={() => void onContinue()}
-      onLogoutNow={() => void onLogoutNow()}
+      onContinue={handleContinue}
+      onLogoutNow={handleLogoutNow}
     />
   );
 }

@@ -10,6 +10,7 @@ import { SessionIdleGuard } from "@/components/qingjian/SessionIdleGuard";
 import {
   IDLE_CONTINUE_LABEL,
   IDLE_GOT_IT_LABEL,
+  IDLE_LOGOUT_NOW_LABEL,
   IDLE_TIMEOUT_BODY,
   IDLE_TIMEOUT_BODY_ABSOLUTE,
   IDLE_TIMEOUT_TITLE,
@@ -211,6 +212,59 @@ describe("SessionIdleGuard integration", () => {
     expect(postsAfter).toBe(1);
   });
 
+  it("(b2) after dismissing absolute-cap 「知道了」, still logs out when session expires", async () => {
+    const expiresAt = FIXED_NOW + 90_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "POST") {
+          return jsonResponse({ expiresAt });
+        }
+        if (url.includes("/api/auth/logout") && method === "POST") {
+          return jsonResponse({ ok: true });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    await act(async () => {
+      findButtonByText(IDLE_CONTINUE_LABEL)!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    await act(async () => {
+      findButtonByText(IDLE_GOT_IT_LABEL)!.click();
+      await Promise.resolve();
+    });
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // 关闭提醒后到期定时器仍应触发闲置登出
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(90_000);
+    });
+    await flush();
+
+    const logoutCalls = fetchMock.mock.calls.filter(([input]) =>
+      String(input).includes("/api/auth/logout"),
+    );
+    expect(logoutCalls.length).toBeGreaterThanOrEqual(1);
+    expect(assign).toHaveBeenCalledWith("/login?reason=idle");
+  });
+
   it("(c) already expired session logs out and redirects to idle login", async () => {
     const expiresAt = FIXED_NOW - 1_000;
 
@@ -283,5 +337,128 @@ describe("SessionIdleGuard integration", () => {
     expect(fetchMock).toHaveBeenCalled();
 
     consoleError.mockRestore();
+  });
+
+  it("(e) renew 401: treat as expired — redirect to idle login (renewSession semantics)", async () => {
+    // renewSession：401 → redirectIfUnauthorized → /login?reason=idle，返回 null；
+    // Guard 不另弹错，busy 解除；跳转由 session-client 完成。
+    const expiresAt = FIXED_NOW + 90_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "POST") {
+          return new Response("unauthorized", { status: 401 });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    await act(async () => {
+      findButtonByText(IDLE_CONTINUE_LABEL)!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(assign).toHaveBeenCalledWith("/login?reason=idle");
+    // busy 已解除（按钮不再显示「续期中…」）
+    expect(document.body.textContent).not.toContain("续期中…");
+  });
+
+  it("(f) renew network error: silent fallback — dialog stays, no redirect", async () => {
+    // renewSession catch → null；Guard 保持对话框打开，不跳转、不报错。
+    const expiresAt = FIXED_NOW + 90_000;
+    const appErrors: unknown[][] = [];
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args: unknown[]) => {
+        const first = String(args[0] ?? "");
+        if (first.includes("not configured to support act")) return;
+        appErrors.push(args);
+      });
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/session") && method === "POST") {
+          throw new TypeError("Failed to fetch");
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    await act(async () => {
+      findButtonByText(IDLE_CONTINUE_LABEL)!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.body.textContent).toContain(IDLE_CONTINUE_LABEL);
+    expect(document.body.textContent).not.toContain("续期中…");
+    expect(appErrors).toEqual([]);
+
+    consoleError.mockRestore();
+  });
+
+  it("(g) logout request fails: UI still reaches logged-out state (force redirect)", async () => {
+    // logout() 失败不跳转；SessionIdleGuard 对闲置路径补 redirectToLogin，避免卡住。
+    const expiresAt = FIXED_NOW + 90_000;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/logout") && method === "POST") {
+          return new Response("server error", { status: 500 });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    const btn = findButtonByText(IDLE_LOGOUT_NOW_LABEL);
+    expect(btn).not.toBeNull();
+
+    await act(async () => {
+      btn!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(assign).toHaveBeenCalledWith("/login?reason=idle");
+    expect(document.body.textContent).not.toContain("续期中…");
   });
 });
