@@ -4,6 +4,7 @@ describe("cookie POST origin + invite gate", () => {
   beforeEach(() => {
     vi.resetModules();
     process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    delete process.env.WEBAUTHN_ORIGINS;
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";

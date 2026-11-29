@@ -10,9 +10,10 @@ import {
   type AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import {
-  getWebAuthnOrigin,
+  getWebAuthnExpectedRpIDs,
   getWebAuthnRpID,
   getWebAuthnRpName,
+  getWebAuthnOrigins,
 } from "@/lib/env";
 
 /**
@@ -33,12 +34,25 @@ export function rpConfig() {
   return {
     rpID: getWebAuthnRpID(),
     rpName: getWebAuthnRpName(),
-    origin: getWebAuthnOrigin(),
+    origins: getWebAuthnOrigins(),
+    expectedRPIDs: getWebAuthnExpectedRpIDs(),
   };
 }
 
-export async function buildLoginOptions(credentials: StoredCredential[]) {
-  const { rpID } = rpConfig();
+/**
+ * 登录 / step-up 断言选项。
+ * `rpID` 须为按 request host 从允许列表选出的值（见 `selectAuthenticationRpId`）。
+ */
+export async function buildLoginOptions(
+  credentials: StoredCredential[],
+  rpID: string,
+) {
+  const allowed = getWebAuthnExpectedRpIDs();
+  if (!allowed.includes(rpID)) {
+    throw new Error(
+      `rpID "${rpID}" is not in the WebAuthn RP ID allow-list`,
+    );
+  }
   return generateAuthenticationOptions({
     rpID,
     allowCredentials: credentials.map((c) => ({
@@ -49,6 +63,7 @@ export async function buildLoginOptions(credentials: StoredCredential[]) {
   });
 }
 
+/** 新登记始终使用主 RP ID（新 passkey 绑定 primary，可在子域与主域使用）。 */
 export async function buildRegistrationOptions(
   existing: StoredCredential[],
 ) {
@@ -76,14 +91,14 @@ export async function verifyLoginAssertion(
   expectedChallenge: string,
   credential: StoredCredential,
 ): Promise<VerifiedAuthenticationResponse> {
-  const { rpID, origin } = rpConfig();
+  const { expectedRPIDs, origins } = rpConfig();
   return verifyAuthenticationResponse({
     response: response as Parameters<
       typeof verifyAuthenticationResponse
     >[0]["response"],
     expectedChallenge,
-    expectedOrigin: origin,
-    expectedRPID: rpID,
+    expectedOrigin: origins,
+    expectedRPID: expectedRPIDs,
     credential: {
       id: credential.credential_id,
       publicKey: Buffer.from(credential.public_key, "base64url"),
@@ -98,14 +113,14 @@ export async function verifyRegistrationAttestation(
   response: unknown,
   expectedChallenge: string,
 ): Promise<VerifiedRegistrationResponse> {
-  const { rpID, origin } = rpConfig();
+  const { expectedRPIDs, origins } = rpConfig();
   return verifyRegistrationResponse({
     response: response as Parameters<
       typeof verifyRegistrationResponse
     >[0]["response"],
     expectedChallenge,
-    expectedOrigin: origin,
-    expectedRPID: rpID,
+    expectedOrigin: origins,
+    expectedRPID: expectedRPIDs,
     requireUserVerification: true,
     supportedAlgorithmIDs: [...REGISTRATION_SUPPORTED_ALGORITHM_IDS],
   });

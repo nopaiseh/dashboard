@@ -31,6 +31,7 @@ describe("buildRegistrationOptions", () => {
 
     expect(generateRegistrationOptions).toHaveBeenCalledTimes(1);
     const arg = generateRegistrationOptions.mock.calls[0][0] as {
+      rpID: string;
       authenticatorSelection: {
         residentKey: string;
         requireResidentKey?: boolean;
@@ -38,6 +39,7 @@ describe("buildRegistrationOptions", () => {
       };
       supportedAlgorithmIDs: number[];
     };
+    expect(arg.rpID).toBe("desk.nopaiseh.com");
     expect(arg.authenticatorSelection.residentKey).toBe("required");
     expect(arg.authenticatorSelection.userVerification).toBe("required");
     // requireResidentKey 未显式传入时由 SimpleWebAuthn 与 residentKey 对齐

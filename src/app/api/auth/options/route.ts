@@ -1,5 +1,6 @@
 import { createAgentTokenStepUpBinding } from "@/lib/agent-token-stepup";
 import { requireSession } from "@/lib/auth-guard";
+import { selectAuthenticationRpId } from "@/lib/env";
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
 import { assertSameOrigin } from "@/lib/origin";
 import {
@@ -9,6 +10,14 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { stepUpOptionsSchema } from "@/lib/validation";
 import { buildLoginOptions, type StoredCredential } from "@/lib/webauthn";
 import { requireRequest } from "@/lib/require-request";
+
+function rpIdForRequest(request: Request): string | null {
+  try {
+    return selectAuthenticationRpId(request.headers.get("host"));
+  } catch {
+    return null;
+  }
+}
 
 /**
  * GET /api/auth/options — 登录断言选项；库内按 IP 限流并清理过期挑战。
@@ -38,6 +47,11 @@ export async function GET(request: Request) {
     return jsonError(429, lock.error);
   }
 
+  const rpID = rpIdForRequest(request);
+  if (!rpID) {
+    return jsonError(400, "invalid host");
+  }
+
   const { data: credentials, error } = await supabase
     .from("webauthn_credentials")
     .select("credential_id, public_key, counter, transports");
@@ -50,7 +64,10 @@ export async function GET(request: Request) {
     return jsonError(503, "login unavailable");
   }
 
-  const options = await buildLoginOptions(credentials as StoredCredential[]);
+  const options = await buildLoginOptions(
+    credentials as StoredCredential[],
+    rpID,
+  );
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   const { data: challengeRow, error: challengeError } = await supabase
     .from("webauthn_challenges")
@@ -100,6 +117,11 @@ export async function POST(request: Request) {
     return jsonError(400, "invalid body");
   }
 
+  const rpID = rpIdForRequest(request);
+  if (!rpID) {
+    return jsonError(400, "invalid host");
+  }
+
   const supabase = getServiceClient();
   const { data: credentials, error } = await supabase
     .from("webauthn_credentials")
@@ -109,7 +131,10 @@ export async function POST(request: Request) {
     return jsonError(503, "login unavailable");
   }
 
-  const options = await buildLoginOptions(credentials as StoredCredential[]);
+  const options = await buildLoginOptions(
+    credentials as StoredCredential[],
+    rpID,
+  );
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
   // 决定：step_up + item_id（库内绑定）
