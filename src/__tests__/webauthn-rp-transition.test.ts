@@ -47,6 +47,20 @@ describe("WebAuthn single-rpID config", () => {
     expect(getWebAuthnOrigins()).toEqual(["https://nopaiseh.com"]);
   });
 
+  it("ignores leftover WEBAUTHN_LEGACY_RP_IDS and WEBAUTHN_ORIGIN without throwing", async () => {
+    // Production may still have these until the owner removes them post-merge.
+    process.env.WEBAUTHN_RP_ID = "nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
+    process.env.WEBAUTHN_LEGACY_RP_IDS = "desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+
+    const { getWebAuthnRpID, getWebAuthnOrigins } = await import("@/lib/env");
+    expect(() => getWebAuthnRpID()).not.toThrow();
+    expect(() => getWebAuthnOrigins()).not.toThrow();
+    expect(getWebAuthnRpID()).toBe("nopaiseh.com");
+    expect(getWebAuthnOrigins()).toEqual(["https://nopaiseh.com"]);
+  });
+
   it("rejects origin whose host is not rpID or a subdomain of it", async () => {
     process.env.WEBAUTHN_RP_ID = "nopaiseh.com";
     process.env.WEBAUTHN_ORIGINS = "https://evil.example";
