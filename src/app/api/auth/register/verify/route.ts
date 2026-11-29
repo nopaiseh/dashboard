@@ -1,4 +1,5 @@
-import { jsonError, jsonOk } from "@/lib/http";
+import { clientIp, jsonError, jsonOk } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { getServiceClient } from "@/lib/supabase/server";
 import { registerVerifySchema } from "@/lib/validation";
 import {
@@ -6,6 +7,9 @@ import {
   verifyRegistrationAttestation,
 } from "@/lib/webauthn";
 import { requireRequest } from "@/lib/require-request";
+
+const REGISTER_VERIFY_LIMIT = 20;
+const REGISTER_VERIFY_WINDOW_MS = 60_000;
 
 /**
  * POST /api/auth/register/verify
@@ -15,6 +19,16 @@ import { requireRequest } from "@/lib/require-request";
 
 export async function POST(request: Request) {
   await requireRequest();
+  const rate = checkRateLimit(
+    `register_verify:${clientIp(request)}`,
+    REGISTER_VERIFY_LIMIT,
+    REGISTER_VERIFY_WINDOW_MS,
+  );
+  if (!rate.allowed) {
+    return jsonError(429, "rate limit exceeded", {
+      retryAfterSeconds: rate.retryAfterSeconds,
+    });
+  }
   let body: unknown;
   try {
     body = await request.json();

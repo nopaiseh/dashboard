@@ -153,7 +153,7 @@ export function isDecisionValid(
   if (!eventContentHash) {
     return false;
   }
-  return eventContentHash === currentContentHash;
+  return safeEqualString(eventContentHash, currentContentHash);
 }
 
 export function annotateInvalidated<T extends { content_hash: string | null }>(

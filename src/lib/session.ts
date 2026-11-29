@@ -24,12 +24,18 @@ export const SESSION_TYP = "session";
  */
 export function isSessionActivityRequest(headers: Headers): boolean {
   const purpose = headers.get("purpose");
-  if (purpose !== null && purpose.toLowerCase() === "prefetch") {
-    return false;
+  if (purpose !== null) {
+    const p = purpose.toLowerCase();
+    if (p.includes("prefetch") || p.includes("prerender")) {
+      return false;
+    }
   }
   const secPurpose = headers.get("sec-purpose");
-  if (secPurpose !== null && secPurpose.toLowerCase() === "prefetch") {
-    return false;
+  if (secPurpose !== null) {
+    const sp = secPurpose.toLowerCase();
+    if (sp.includes("prefetch") || sp.includes("prerender")) {
+      return false;
+    }
   }
   if (headers.has("next-router-prefetch")) {
     return false;
@@ -69,16 +75,21 @@ export function sessionTtlSeconds(
 export async function createSessionToken(
   now: Date = new Date(),
   issuedAtSeconds?: number,
+  jti?: string,
 ): Promise<string> {
   const lastActivity = Math.floor(now.getTime() / 1000);
   const iat = issuedAtSeconds ?? lastActivity;
   const ttl = sessionTtlSeconds(iat, now);
+  const sessionJti = jti ?? crypto.randomUUID();
   return new SignJWT({
     sub: "owner",
     typ: SESSION_TYP,
     lastActivity,
-  } satisfies Omit<SessionPayload, "iat"> & { typ: typeof SESSION_TYP } & JWTPayload)
+  } satisfies Omit<SessionPayload, "iat" | "jti"> & {
+    typ: typeof SESSION_TYP;
+  } & JWTPayload)
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(sessionJti)
     .setIssuedAt(iat)
     .setExpirationTime(lastActivity + ttl)
     .sign(secretKey());
@@ -128,13 +139,14 @@ export async function verifySessionToken(
       sub: "owner",
       iat: payload.iat,
       lastActivity,
+      jti: typeof payload.jti === "string" ? payload.jti : undefined,
     };
   } catch {
     return null;
   }
 }
 
-/** 滑动闲置：校验通过则签发新 token 刷新 lastActivity，保留原 iat。 */
+/** 滑动闲置：校验通过则签发新 token 刷新 lastActivity，保留原 iat 与 jti。 */
 export async function touchSessionToken(
   token: string,
   now: Date = new Date(),
@@ -143,7 +155,7 @@ export async function touchSessionToken(
   if (!session) {
     return null;
   }
-  return createSessionToken(now, session.iat);
+  return createSessionToken(now, session.iat, session.jti);
 }
 
 /**

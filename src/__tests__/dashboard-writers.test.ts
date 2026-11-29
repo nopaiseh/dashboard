@@ -116,6 +116,7 @@ describe("owner dashboard writers API", () => {
   it("GET requires session", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({
@@ -140,6 +141,7 @@ describe("owner dashboard writers API", () => {
   it("POST adds writer with session + step-up", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -230,6 +232,7 @@ describe("owner dashboard writers API", () => {
   it("DELETE removes writer with step-up", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -298,6 +301,7 @@ describe("owner dashboard writers API", () => {
   it("agent bearer cannot call owner writers API", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
     }));
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({

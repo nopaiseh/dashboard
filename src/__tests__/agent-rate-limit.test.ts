@@ -203,12 +203,12 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     expect(rpcCalls).toHaveLength(2);
     expect(rpcCalls[0]?.name).toBe("rate_limit_check");
     expect(rpcCalls[0]?.args).toEqual({
-      p_key: `agent:${tokenHash}`,
+      p_key: `agent:${tokenHash}:1m`,
       p_limit: 60,
       p_window_seconds: 60,
     });
     expect(rpcCalls[1]?.args).toEqual({
-      p_key: `agent:${tokenHash}`,
+      p_key: `agent:${tokenHash}:1d`,
       p_limit: 1000,
       p_window_seconds: 86_400,
     });
@@ -318,7 +318,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     });
     expect(rpcCalls.length).toBeGreaterThan(0);
     for (const call of rpcCalls) {
-      expect(call.args.p_key).toBe("agent:invalid");
+      expect(call.args.p_key).toMatch(/^agent:invalid:(?:1m|1d)$/);
       expect(call.args.p_key).not.toBe(`agent:${tokenHash}`);
     }
   });
@@ -347,9 +347,11 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     expect(result).toEqual({
       ok: false,
       status: 401,
-      error: "invalid or revoked token",
+      error: "invalid token",
     });
-    expect(rpcCalls.every((c) => c.args.p_key === "agent:invalid")).toBe(true);
+    expect(
+      rpcCalls.every((c) => /^agent:invalid:(?:1m|1d)$/.test(String(c.args.p_key))),
+    ).toBe(true);
     expect(
       rpcCalls.some((c) => c.args.p_key === `agent:${tokenHash}`),
     ).toBe(false);
@@ -381,7 +383,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
       error: "rate limit exceeded",
       retryAfterSeconds: 30,
     });
-    expect(rpcCalls[0]?.args.p_key).toBe("agent:invalid");
+    expect(rpcCalls[0]?.args.p_key).toBe("agent:invalid:1m");
   });
 
   it("missing bearer returns 401 without touching the DB", async () => {
@@ -519,7 +521,9 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     for (const call of rpcCalls) {
       const serialized = JSON.stringify(call.args);
       expect(serialized).not.toContain(raw);
-      expect(call.args.p_key).toBe(`agent:${tokenHash}`);
+      expect(call.args.p_key).toMatch(
+        new RegExp(`^agent:${tokenHash}:(?:1m|1d)$`),
+      );
     }
   });
 
@@ -674,7 +678,9 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     );
     expect(result.ok).toBe(true);
     expect(lookups.count).toBe(1);
-    expect(rpcCalls.some((c) => c.args.p_key === `agent:${tokenHash}`)).toBe(
+    expect(
+      rpcCalls.some((c) => c.args.p_key === `agent:${tokenHash}:1m`),
+    ).toBe(
       true,
     );
   });
@@ -728,12 +734,14 @@ describe("resolveAgentFromRequest DB rate limit", () => {
       expect(result).toEqual({
         ok: false,
         status: 401,
-        error: "invalid or revoked token",
+        error: "invalid token",
       });
       expect(lookups.count).toBe(1);
-      expect(rpcCalls.every((c) => c.args.p_key === "agent:invalid")).toBe(
-        true,
-      );
+      expect(
+        rpcCalls.every((c) =>
+          /^agent:invalid:(?:1m|1d)$/.test(String(c.args.p_key)),
+        ),
+      ).toBe(true);
       expect(recentlyValidAgentHashCount()).toBe(0);
     }
 
@@ -885,7 +893,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     });
     expect(lookups.count).toBe(1);
     expect(rpcCalls.length).toBeGreaterThan(0);
-    expect(rpcCalls[0]?.args.p_key).toBe("agent:invalid");
+    expect(rpcCalls[0]?.args.p_key).toBe("agent:invalid:1m");
   });
 });
 

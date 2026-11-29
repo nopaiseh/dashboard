@@ -3,11 +3,6 @@
  * 扩展名放行仅限此集合，避免任意 *.ext 绕过鉴权。
  */
 export const PUBLIC_STATIC_FILES: ReadonlySet<string> = new Set([
-  "/file.svg",
-  "/globe.svg",
-  "/next.svg",
-  "/vercel.svg",
-  "/window.svg",
   "/manifest.webmanifest",
   "/icon.png",
   "/apple-icon.png",

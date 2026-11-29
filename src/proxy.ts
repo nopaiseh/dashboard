@@ -44,13 +44,14 @@ const NON_ACTIVITY_PATHS = new Set([
 /** 已移除路径：一律 404（勿重定向到 /login）。 */
 const REMOVED_PATHS = new Set(["/setup", "/setup/confirm"]);
 
-const PUBLIC_API_PREFIXES = [
+const PUBLIC_API_EXACT = new Set([
   "/api/auth/options",
   "/api/auth/verify",
-  // 尾斜杠：避免 /api/auth/registerX 被 startsWith 误放行
-  "/api/auth/register/",
-  "/api/agent/",
-];
+  "/api/auth/register/options",
+  "/api/auth/register/verify",
+]);
+
+const PUBLIC_API_PREFIXES = ["/api/agent/"];
 
 function isRemovedPath(pathname: string): boolean {
   if (REMOVED_PATHS.has(pathname)) {
@@ -78,29 +79,35 @@ function isPublic(pathname: string): boolean {
   if (isPublicStaticAsset(pathname)) {
     return true;
   }
-  return PUBLIC_API_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix),
-  );
+  if (PUBLIC_API_EXACT.has(pathname)) {
+    return true;
+  }
+  return PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 function withSecurity(
-  request: NextRequest,
+  pathname: string,
   res: NextResponse,
-  nonce: string,
+  csp: string,
 ): NextResponse {
   for (const [k, v] of Object.entries(STATIC_SECURITY_HEADERS)) {
     res.headers.set(k, v);
   }
-  const csp = buildCspHeader(nonce);
   res.headers.set("Content-Security-Policy", csp);
-  void request;
+  if (pathname.startsWith("/api/") && !res.headers.has("Cache-Control")) {
+    res.headers.set("Cache-Control", "no-store");
+  }
   return res;
 }
 
-function nextWithNonce(request: NextRequest, nonce: string): NextResponse {
+function nextWithNonce(
+  request: NextRequest,
+  nonce: string,
+  csp: string,
+): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("Content-Security-Policy", buildCspHeader(nonce));
+  requestHeaders.set("Content-Security-Policy", csp);
   return NextResponse.next({
     request: { headers: requestHeaders },
   });
@@ -109,57 +116,58 @@ function nextWithNonce(request: NextRequest, nonce: string): NextResponse {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const nonce = generateCspNonce();
+  const csp = buildCspHeader(nonce);
 
   if (pathname.startsWith("/_next/static") || pathname.startsWith("/_next/image")) {
-    return withSecurity(request, nextWithNonce(request, nonce), nonce);
+    return withSecurity(pathname, nextWithNonce(request, nonce, csp), csp);
   }
 
   if (isPublicStaticAsset(pathname)) {
-    return withSecurity(request, nextWithNonce(request, nonce), nonce);
+    return withSecurity(pathname, nextWithNonce(request, nonce, csp), csp);
   }
 
   if (isRemovedPath(pathname)) {
     return withSecurity(
-      request,
+      pathname,
       new NextResponse(null, {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       }),
-      nonce,
+      csp,
     );
   }
 
   if (isPublic(pathname)) {
-    return withSecurity(request, nextWithNonce(request, nonce), nonce);
+    return withSecurity(pathname, nextWithNonce(request, nonce, csp), csp);
   }
 
   // 缺 SESSION_SECRET 或长度不足一律拒绝
   if (!isSessionSecretConfigured()) {
     if (pathname.startsWith("/api/")) {
       return withSecurity(
-        request,
+        pathname,
         NextResponse.json({ error: "unauthorized" }, { status: 401 }),
-        nonce,
+        csp,
       );
     }
     return withSecurity(
-      request,
+      pathname,
       NextResponse.redirect(new URL("/login", request.url)),
-      nonce,
+      csp,
     );
   }
 
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  let authed = false;
+  let session = null;
   if (token) {
     try {
-      authed = (await verifySessionToken(token)) !== null;
+      session = await verifySessionToken(token);
     } catch {
-      authed = false;
+      session = null;
     }
   }
 
-  if (!authed) {
+  if (!session) {
     const unauthorized = pathname.startsWith("/api/")
       ? NextResponse.json({ error: "unauthorized" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", request.url));
@@ -167,10 +175,14 @@ export async function proxy(request: NextRequest) {
     if (token) {
       clearSessionCookie(unauthorized);
     }
-    return withSecurity(request, unauthorized, nonce);
+    return withSecurity(pathname, unauthorized, csp);
   }
 
-  const response = withSecurity(request, nextWithNonce(request, nonce), nonce);
+  const response = withSecurity(
+    pathname,
+    nextWithNonce(request, nonce, csp),
+    csp,
+  );
 
   // 滑动续期仅在「用户活动」请求写 cookie（预取/静态/健康检查不延长闲置窗口）。
   // 页面内 jar.set 会被 Next 拒绝，故续期只在 proxy 完成。
@@ -180,16 +192,14 @@ export async function proxy(request: NextRequest) {
     !NON_ACTIVITY_PATHS.has(pathname);
   if (mayRenew && token) {
     try {
-      const refreshed = await touchSessionToken(token);
+      const now = new Date();
+      const refreshed = await touchSessionToken(token, now);
       if (refreshed) {
-        const session = await verifySessionToken(refreshed);
-        if (session) {
-          response.cookies.set(
-            SESSION_COOKIE_NAME,
-            refreshed,
-            sessionCookieOptions(sessionTtlSeconds(session.iat)),
-          );
-        }
+        response.cookies.set(
+          SESSION_COOKIE_NAME,
+          refreshed,
+          sessionCookieOptions(sessionTtlSeconds(session.iat, now)),
+        );
       }
     } catch {
       // 续期失败不影响放行；下次请求再试

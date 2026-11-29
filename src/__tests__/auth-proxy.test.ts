@@ -103,9 +103,9 @@ describe("unauthenticated access / proxy hardening", () => {
   it("allows whitelisted public static assets", async () => {
     const { proxy } = await import("@/proxy");
     const nextRequest = {
-      nextUrl: new URL("http://localhost/next.svg"),
+      nextUrl: new URL("http://localhost/icon.png"),
       cookies: { get: () => undefined },
-      url: "http://localhost/next.svg",
+      url: "http://localhost/icon.png",
       headers: new Headers(),
     } as unknown as import("next/server").NextRequest;
 

@@ -5,6 +5,28 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { isSessionSecretConfigured } from "@/lib/env";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
+import { getServiceClient } from "@/lib/supabase/server";
+
+async function isSessionRevoked(jti: string): Promise<boolean> {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return false;
+  }
+  try {
+    const supabase = getServiceClient();
+    const { data, error } = await supabase
+      .from("revoked_sessions")
+      .select("jti")
+      .eq("jti", jti)
+      .maybeSingle();
+    if (error) {
+      // Fail closed on DB error when checking revocation in production runtime.
+      return process.env.NODE_ENV === "production";
+    }
+    return Boolean(data);
+  } catch {
+    return process.env.NODE_ENV === "production";
+  }
+}
 
 /**
  * 页面/API 会话校验：只验证，不写 cookie（续期在 proxy）。
@@ -28,6 +50,10 @@ export async function requireSession(): Promise<
 
   const session = await verifySessionToken(token);
   if (!session) {
+    return { ok: false, status: 401, error: "unauthorized" };
+  }
+
+  if (session.jti && (await isSessionRevoked(session.jti))) {
     return { ok: false, status: 401, error: "unauthorized" };
   }
 

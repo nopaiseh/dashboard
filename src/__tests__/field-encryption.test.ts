@@ -410,4 +410,27 @@ describe("backfill plan idempotency", () => {
       code: "unknown_key_version",
     });
   });
+
+  it("rejects FIELD_ENCRYPTION_KEY_V0 and conflicting versioned vs JSON keys", () => {
+    try {
+      setEnv({
+        FIELD_ENCRYPTION_KEY_V0: KEY_V1,
+        NODE_ENV: "test",
+      });
+      expect(() =>
+        encryptField("x", { itemId: ITEM_A, column: "title" }),
+      ).toThrow(/invalid version/i);
+    } finally {
+      delete process.env.FIELD_ENCRYPTION_KEY_V0;
+    }
+
+    setEnv({
+      FIELD_ENCRYPTION_KEY_V1: KEY_V1,
+      FIELD_ENCRYPTION_KEYS: JSON.stringify({ "1": KEY_V2 }),
+      NODE_ENV: "test",
+    });
+    expect(() =>
+      encryptField("x", { itemId: ITEM_A, column: "title" }),
+    ).toThrow(/both set but differ/i);
+  });
 });

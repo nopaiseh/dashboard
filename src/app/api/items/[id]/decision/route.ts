@@ -1,19 +1,27 @@
 import { requireSession } from "@/lib/auth-guard";
-import { claimChallenge } from "@/lib/challenges";
 import { decryptItemSensitiveFields } from "@/lib/crypto/fields";
-import { jsonError, jsonOk } from "@/lib/http";
+import { jsonError, jsonOkNoStore } from "@/lib/http";
 import {
   assertDecisionAllowed,
   decisionToStatus,
 } from "@/lib/items-logic";
 import { assertSameOrigin } from "@/lib/origin";
+import { consumePasskeyAssertion } from "@/lib/passkey-step-up";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemRow } from "@/lib/types";
 import { decisionSchema } from "@/lib/validation";
-import { verifyLoginAssertion, type StoredCredential } from "@/lib/webauthn";
 import { requireRequest } from "@/lib/require-request";
 
 type RouteContext = { params: Promise<{ id: string }> };
+
+function stripCredentialId(event: unknown): unknown {
+  if (!event || typeof event !== "object" || Array.isArray(event)) {
+    return event;
+  }
+  const rest = { ...(event as Record<string, unknown>) };
+  delete rest.credential_id;
+  return rest;
+}
 
 export async function POST(request: Request, context: RouteContext) {
   await requireRequest();
@@ -42,56 +50,18 @@ export async function POST(request: Request, context: RouteContext) {
 
   const supabase = getServiceClient();
 
-  const challengeRow = await claimChallenge(
+  const stepUp = await consumePasskeyAssertion({
     supabase,
-    parsed.data.challenge_id,
-    "step_up",
-    id,
-  );
-  if (!challengeRow) {
-    return jsonError(400, "invalid challenge");
+    challengeId: parsed.data.challenge_id,
+    purpose: "step_up",
+    itemId: id,
+    assertion: parsed.data.assertion,
+  });
+  if (!stepUp.ok) {
+    return jsonError(stepUp.status, stepUp.error);
   }
-  if (challengeRow.item_id !== id) {
-    return jsonError(400, "challenge item mismatch");
-  }
-
-  const assertion = parsed.data.assertion as { id?: string };
-  const credentialId = assertion?.id;
-  if (!credentialId) {
-    return jsonError(400, "assertion missing credential id");
-  }
-
-  const { data: credential } = await supabase
-    .from("webauthn_credentials")
-    .select("*")
-    .eq("credential_id", credentialId)
-    .maybeSingle();
-
-  if (!credential) {
-    return jsonError(401, "unknown credential");
-  }
-
-  let verification;
-  try {
-    verification = await verifyLoginAssertion(
-      parsed.data.assertion,
-      challengeRow.challenge,
-      credential as StoredCredential,
-    );
-  } catch {
-    return jsonError(401, "passkey verification failed");
-  }
-
-  if (!verification.verified) {
-    return jsonError(401, "passkey verification failed");
-  }
-
+  const credentialId = stepUp.credentialId;
   const verifiedAt = new Date().toISOString();
-
-  await supabase
-    .from("webauthn_credentials")
-    .update({ counter: verification.authenticationInfo.newCounter })
-    .eq("credential_id", credentialId);
 
   const { data: item, error: itemError } = await supabase
     .from("items")
@@ -133,16 +103,31 @@ export async function POST(request: Request, context: RouteContext) {
   });
 
   if (error || !data) {
-    console.error("apply_item_decision failed", error);
-    return jsonError(409, "decision failed");
+    const code = (error as { code?: string } | null)?.code;
+    console.error("apply_item_decision failed", {
+      itemId: id,
+      code: code ?? "unknown",
+    });
+    if (code === "XJ409") {
+      return jsonError(409, "decision failed");
+    }
+    if (code === "XJ404") {
+      return jsonError(404, "item not found");
+    }
+    return jsonError(code ? 500 : 409, "decision failed");
   }
 
   const payload = data as { item?: ItemRow; event?: unknown };
+  const safeEvent =
+    "event" in payload ? stripCredentialId(payload.event) : undefined;
   if (payload.item) {
-    return jsonOk({
+    return jsonOkNoStore({
       ...payload,
+      ...(safeEvent !== undefined ? { event: safeEvent } : {}),
       item: decryptItemSensitiveFields(payload.item),
     });
   }
-  return jsonOk(data);
+  return jsonOkNoStore(
+    safeEvent !== undefined ? { ...payload, event: safeEvent } : data,
+  );
 }

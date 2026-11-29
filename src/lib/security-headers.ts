@@ -4,6 +4,8 @@ export const STATIC_SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
   "Strict-Transport-Security":
     "max-age=63072000; includeSubDomains; preload",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -13,7 +15,9 @@ export const STATIC_SECURITY_HEADERS: Record<string, string> = {
 export const SECURITY_HEADERS = STATIC_SECURITY_HEADERS;
 
 export function generateCspNonce(): string {
-  return Buffer.from(crypto.randomUUID()).toString("base64");
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Buffer.from(bytes).toString("base64");
 }
 
 /**

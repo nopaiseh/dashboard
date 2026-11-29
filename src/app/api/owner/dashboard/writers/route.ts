@@ -7,7 +7,7 @@ import {
   removeDashboardWriter,
 } from "@/lib/dashboard/writers";
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
-import { assertSameOrigin } from "@/lib/origin";
+import { assertSameOrigin, assertSameOriginGet } from "@/lib/origin";
 import { consumePasskeyAssertion } from "@/lib/passkey-step-up";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { requireRequest } from "@/lib/require-request";
@@ -26,7 +26,7 @@ const OWNER_WRITER_RATE_WINDOW_MS = 60_000;
  */
 export async function GET(request: Request) {
   await requireRequest();
-  const origin = assertSameOrigin(request);
+  const origin = assertSameOriginGet(request);
   if (!origin.ok) {
     return jsonError(403, origin.error);
   }
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
   const passkey = await consumePasskeyAssertion({
     supabase,
     challengeId: parsed.data.challenge_id,
-    purpose: "login",
+    purpose: "owner_step_up",
     assertion: parsed.data.assertion,
   });
   if (!passkey.ok) {
@@ -196,7 +196,7 @@ export async function DELETE(request: Request) {
   const passkey = await consumePasskeyAssertion({
     supabase,
     challengeId: parsed.data.challenge_id,
-    purpose: "login",
+    purpose: "owner_step_up",
     assertion: parsed.data.assertion,
   });
   if (!passkey.ok) {

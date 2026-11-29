@@ -145,7 +145,13 @@ function collectVersionedEnvKeys(): Map<number, Buffer> {
   for (const [name, value] of Object.entries(process.env)) {
     const match = /^FIELD_ENCRYPTION_KEY_V(\d+)$/.exec(name);
     if (!match || !value) continue;
-    const version = Number.parseInt(match[1], 10);
+    const rawVersion = match[1];
+    if (!/^[1-9]\d*$/.test(rawVersion)) {
+      throw new FieldEncryptionConfigError(
+        `${name} has invalid version number: ${rawVersion} (must be positive integer without leading zeros)`,
+      );
+    }
+    const version = Number.parseInt(rawVersion, 10);
     keys.set(version, parseKeyBase64(value, name));
   }
   return keys;
@@ -167,18 +173,26 @@ function collectJsonKeys(): Map<number, Buffer> {
   }
   const keys = new Map<number, Buffer>();
   for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-    const version = Number.parseInt(k.startsWith("v") ? k.slice(1) : k, 10);
-    if (!Number.isInteger(version) || version < 1) {
+    const rawVersion = k.startsWith("v") ? k.slice(1) : k;
+    if (!/^[1-9]\d*$/.test(rawVersion)) {
       throw new FieldEncryptionConfigError(
         `FIELD_ENCRYPTION_KEYS has invalid version key: ${k}`,
       );
     }
+    const version = Number.parseInt(rawVersion, 10);
     if (typeof v !== "string") {
       throw new FieldEncryptionConfigError(
         `FIELD_ENCRYPTION_KEYS[${k}] must be a base64 string`,
       );
     }
-    keys.set(version, parseKeyBase64(v, `FIELD_ENCRYPTION_KEYS[${k}]`));
+    const keyBuf = parseKeyBase64(v, `FIELD_ENCRYPTION_KEYS[${k}]`);
+    const existing = keys.get(version);
+    if (existing && !existing.equals(keyBuf)) {
+      throw new FieldEncryptionConfigError(
+        `FIELD_ENCRYPTION_KEYS has conflicting keys for version ${version}`,
+      );
+    }
+    keys.set(version, keyBuf);
   }
   return keys;
 }
@@ -194,7 +208,16 @@ export function loadFieldKeyring(): Keyring | null {
 
   const fromJson = collectJsonKeys();
   const fromVersioned = collectVersionedEnvKeys();
-  const keys = new Map<number, Buffer>([...fromVersioned, ...fromJson]);
+  const keys = new Map<number, Buffer>(fromVersioned);
+  for (const [version, buf] of fromJson) {
+    const existing = keys.get(version);
+    if (existing && !existing.equals(buf)) {
+      throw new FieldEncryptionConfigError(
+        `FIELD_ENCRYPTION_KEY_V${version} and FIELD_ENCRYPTION_KEYS[${version}] are both set but differ`,
+      );
+    }
+    keys.set(version, buf);
+  }
 
   const single = process.env.FIELD_ENCRYPTION_KEY;
   if (single) {
@@ -202,7 +225,7 @@ export function loadFieldKeyring(): Keyring | null {
     const existingV1 = keys.get(1);
     if (existingV1 && !existingV1.equals(fromSingle)) {
       throw new FieldEncryptionConfigError(
-        "FIELD_ENCRYPTION_KEY and FIELD_ENCRYPTION_KEY_V1 are both set but differ",
+        "FIELD_ENCRYPTION_KEY and v1 key are both set but differ",
       );
     }
     keys.set(1, fromSingle);
@@ -258,6 +281,18 @@ export function buildFieldAad(
   version: number,
   entity = "items",
 ): string {
+  if (
+    !entity ||
+    !itemId ||
+    !column ||
+    entity.includes(":") ||
+    itemId.includes(":") ||
+    column.includes(":")
+  ) {
+    throw new FieldEncryptionConfigError(
+      "AAD components must be non-empty and must not contain ':'",
+    );
+  }
   return `${entity}:${itemId}:${column}:v${version}`;
 }
 
@@ -473,14 +508,12 @@ export function decryptItemsSensitiveFields<T extends SensitiveItemFields>(
   return rows.map((row) => decryptItemSensitiveFields(row));
 }
 
-/** Constant-time compare of equal-length digests. */
+/** Constant-time compare of equal-length UTF-8 strings. */
 export function safeEqualString(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
-  } catch {
-    return false;
-  }
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
 }
 
 export function hmacSha256Hex(key: Buffer, payload: string): string {

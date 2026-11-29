@@ -13,7 +13,8 @@ export type AgentTokenStepUpAction =
   | "revoke_agent_token"
   | "create_agent"
   | "add_dashboard_writer"
-  | "remove_dashboard_writer";
+  | "remove_dashboard_writer"
+  | "register_invite";
 
 export interface AgentTokenStepUpBinding {
   challengeId: string;
