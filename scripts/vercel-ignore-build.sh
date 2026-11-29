@@ -12,12 +12,13 @@
 #   4. 判断不了（浅克隆无 merge-base、fetch 失败等）→ 保守构建，并打印原因
 #
 # 前端界面路径（本仓库）：
-#   - src/app/**/*.tsx|jsx（排除 src/app/api/**）
-#   - src/components/**/*.tsx|jsx
+#   - src/app/**/*.tsx|jsx（排除 src/app/api/**）以及 src/app/manifest.ts、src/app/robots.ts
+#   - src/components/**/*.tsx|jsx|ts
+#   - src/lib/ui/**
 #   - **/*.css
 #   - public/**
-#   - tailwind / postcss 样式配置（如有）
-# 不算前端：src/app/api/**、src/lib/**、supabase/、scripts/、docs/、*.md、测试、CI、lockfile 等
+#   - next.config.*、tailwind / postcss 样式配置（如有）
+# 不算前端：src/app/api/**、src/lib/**（除 src/lib/ui/**）、supabase/、scripts/、docs/、*.md、测试、CI、lockfile 等
 
 set -euo pipefail
 
@@ -65,15 +66,21 @@ is_frontend_path() {
     *.css)
       return 0
       ;;
-    tailwind.config.*|postcss.config.*|*.postcss.js|*.postcss.cjs|*.postcss.mjs)
+    next.config.*|tailwind.config.*|postcss.config.*|*.postcss.js|*.postcss.cjs|*.postcss.mjs)
+      return 0
+      ;;
+    src/lib/ui/*)
+      return 0
+      ;;
+    src/app/manifest.ts|src/app/robots.ts)
       return 0
       ;;
   esac
 
-  # 组件
+  # 组件（含模型/格式化等 .ts 辅助模块）
   if [[ "$f" == src/components/* ]]; then
     case "$f" in
-      *.tsx|*.jsx) return 0 ;;
+      *.tsx|*.jsx|*.ts) return 0 ;;
     esac
   fi
 

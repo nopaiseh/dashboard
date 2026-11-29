@@ -1,6 +1,6 @@
 /**
  * Offline C2 screenshot fixture: SSR DashboardView / CpfSection into static HTML.
- * Usage: node --import tsx scripts/render-c2-fixture.mjs [12m|all] > out.html
+ * Usage: node --import tsx scripts/render-c2-fixture.mjs [12m|all] [out.html]
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

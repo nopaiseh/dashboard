@@ -20,15 +20,29 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATABASE_URL="${DATABASE_URL:?DATABASE_URL required}"
 GUARD_DB="${GUARD_DB:-dashboard_drop_goals_guard}"
 
+if [[ ! "$GUARD_DB" =~ ^[a-zA-Z0-9_]+$ ]]; then
+  echo "invalid GUARD_DB identifier: $GUARD_DB" >&2
+  exit 1
+fi
+
+FAIL_OUT="$(mktemp "${TMPDIR:-/tmp}/drop-goals-guard-fail.XXXXXX")"
+cleanup() {
+  rm -f "$FAIL_OUT"
+  PGPASSWORD="${PGPASSWORD:-}" psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+    -c "DROP DATABASE IF EXISTS \"${GUARD_DB}\";" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
 psql_main() {
   PGPASSWORD="${PGPASSWORD:-}" psql "$DATABASE_URL" -v ON_ERROR_STOP=1 "$@"
 }
 
 # Derive a URL pointing at GUARD_DB (replace final path segment).
-GUARD_URL="$(python3 - <<PY
+GUARD_URL="$(DATABASE_URL="$DATABASE_URL" GUARD_DB="$GUARD_DB" python3 - <<'PY'
+import os
 from urllib.parse import urlsplit, urlunsplit
-u = urlsplit("$DATABASE_URL")
-print(urlunsplit((u.scheme, u.netloc, "/$GUARD_DB", u.query, u.fragment)))
+u = urlsplit(os.environ["DATABASE_URL"])
+print(urlunsplit((u.scheme, u.netloc, "/" + os.environ["GUARD_DB"], u.query, u.fragment)))
 PY
 )"
 
@@ -37,8 +51,8 @@ psql_guard() {
 }
 
 echo "== drop_goals_guard: recreate $GUARD_DB =="
-psql_main -c "DROP DATABASE IF EXISTS ${GUARD_DB};"
-psql_main -c "CREATE DATABASE ${GUARD_DB};"
+psql_main -c "DROP DATABASE IF EXISTS \"${GUARD_DB}\";"
+psql_main -c "CREATE DATABASE \"${GUARD_DB}\";"
 
 psql_guard -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
 psql_guard -c "DO \$\$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
@@ -77,17 +91,17 @@ SQL
 # --- First exercise: emptiness guard must raise (before any success-path drops) ---
 echo "== expect 0005 to FAIL while goals non-empty (emptiness guard first) =="
 set +e
-psql_guard --single-transaction -f "$DROP_GOALS" > /tmp/drop-goals-guard-fail.out 2>&1
+psql_guard --single-transaction -f "$DROP_GOALS" > "$FAIL_OUT" 2>&1
 status=$?
 set -e
 if [[ $status -eq 0 ]]; then
   echo "expected migration 0005 to fail when goals has rows" >&2
-  cat /tmp/drop-goals-guard-fail.out >&2
+  cat "$FAIL_OUT" >&2
   exit 1
 fi
-if ! grep -q "refusing to drop public.goals: table still has rows" /tmp/drop-goals-guard-fail.out; then
+if ! grep -q "refusing to drop public.goals: table still has rows" "$FAIL_OUT"; then
   echo "expected refuse-to-drop message missing from output:" >&2
-  cat /tmp/drop-goals-guard-fail.out >&2
+  cat "$FAIL_OUT" >&2
   exit 1
 fi
 echo "OK: non-empty guard raised"
