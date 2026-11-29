@@ -14,13 +14,13 @@ const SINGAPORE_NRIC_OR_FIN = /[STFGM]\d{7}[A-Z]/i;
  * `S 1234567 A`, and `S,1234567,A` still match. `$` is intentionally kept
  * so `S$1234` is not treated as an identifier.
  */
-const NRIC_SCAN_SEPARATORS = /[\s\-._,/\\]+/g;
+const NRIC_SCAN_SEPARATORS = /[\s\-._,/\\\u200B-\u200D\uFEFF]+/g;
 
 /**
  * Passport scan strips hyphens / dots / etc. but NOT spaces — so
  * `Salary 2026-11-29` does not fuse into letter+digit runs.
  */
-const PASSPORT_SCAN_SEPARATORS = /[\-._,/\\]+/g;
+const PASSPORT_SCAN_SEPARATORS = /[\-._,/\\\u200B-\u200D\uFEFF]+/g;
 
 /**
  * Forbidden identifier key names (case-insensitive; camelCase / snake_case

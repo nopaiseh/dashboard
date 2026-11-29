@@ -27,6 +27,7 @@ import {
   isPgForbidden,
   isPgNotFound,
 } from "@/lib/pg-errors";
+import { isValidUuid } from "@/lib/read/ids";
 import { getServiceClient } from "@/lib/supabase/server";
 import { upsertDashboardBlockSchema } from "@/lib/validation";
 import { requireRequest } from "@/lib/require-request";
@@ -75,6 +76,10 @@ export async function PUT(request: Request, context: RouteContext) {
     });
   }
 
+  if (!isValidUuid(sectionId)) {
+    return jsonError(404, "section not found");
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -82,7 +87,20 @@ export async function PUT(request: Request, context: RouteContext) {
     return jsonError(400, "invalid json");
   }
 
-  if (containsSingaporeNricOrFin(body)) {
+  if (containsSingaporeNricOrFin(blockKey)) {
+    return dashboardInvalidPayloadResponse();
+  }
+
+  // If URL block_key is bank_ledger and body.payload omits block_key,
+  // carry it into the scan wrapper so ledger month strings get the 32k scan cap.
+  const scanTarget =
+    blockKey === "bank_ledger" &&
+    body &&
+    typeof body === "object" &&
+    !Array.isArray(body)
+      ? { block_key: blockKey, ...(body as Record<string, unknown>) }
+      : body;
+  if (containsSingaporeNricOrFin(scanTarget)) {
     return dashboardInvalidPayloadResponse();
   }
 
@@ -109,7 +127,8 @@ export async function PUT(request: Request, context: RouteContext) {
   const travelPrivacy = privacyOptionsForCategory(sectionRow.category);
   if (
     travelPrivacy.travel &&
-    containsSingaporeNricOrFin(body, travelPrivacy)
+    (containsSingaporeNricOrFin(blockKey, travelPrivacy) ||
+      containsSingaporeNricOrFin(body, travelPrivacy))
   ) {
     return dashboardInvalidPayloadResponse();
   }
@@ -135,6 +154,9 @@ export async function PUT(request: Request, context: RouteContext) {
   );
   if (!payloadParsed.ok) {
     return dashboardInvalidPayloadResponse(payloadParsed.error);
+  }
+  if (containsSingaporeNricOrFin(payloadParsed.data, travelPrivacy)) {
+    return dashboardInvalidPayloadResponse();
   }
 
   // Column hit first.

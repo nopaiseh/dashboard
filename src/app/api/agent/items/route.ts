@@ -3,7 +3,7 @@ import {
   decryptItemSensitiveFields,
   encryptItemSensitiveFields,
 } from "@/lib/crypto/fields";
-import { clientIp, jsonError, jsonOk } from "@/lib/http";
+import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { buildNewItemFields } from "@/lib/items-logic";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemRow } from "@/lib/types";
@@ -15,7 +15,6 @@ import { requireRequest } from "@/lib/require-request";
 
 export async function POST(request: Request) {
   await requireRequest();
-  void clientIp(request);
   const supabase = getServiceClient();
   const auth = await resolveAgentFromRequest(
     supabase,
@@ -47,25 +46,28 @@ export async function POST(request: Request) {
   const fields = buildNewItemFields(auth.agent.agentId, parsed.data, nowIso);
   const encrypted = encryptItemSensitiveFields(fields);
 
-  const { data: item, error } = await supabase
-    .from("items")
-    .insert(encrypted)
-    .select("*")
-    .single();
+  const { data: item, error } = await supabase.rpc("create_agent_item_atomic", {
+    p_id: encrypted.id,
+    p_agent_id: encrypted.agent_id,
+    p_kind: encrypted.kind,
+    p_title: encrypted.title,
+    p_body: encrypted.body,
+    p_options: encrypted.options,
+    p_source_url: encrypted.source_url,
+    p_due_at: encrypted.due_at,
+    p_project: encrypted.project,
+    p_content_hash: encrypted.content_hash,
+    p_last_activity_at: encrypted.last_activity_at,
+  });
 
   if (error || !item) {
+    console.error("create_agent_item_atomic failed", {
+      code: (error as { code?: string } | null)?.code ?? "unknown",
+    });
     return jsonError(500, "failed to create item");
   }
 
-  await supabase.from("item_events").insert({
-    item_id: item.id,
-    actor_type: "agent",
-    agent_id: auth.agent.agentId,
-    action: "create",
-    content_hash: item.content_hash,
-  });
-
-  return jsonOk(
+  return jsonOkNoStore(
     { item: decryptItemSensitiveFields(item as ItemRow) },
     { status: 201 },
   );

@@ -1,12 +1,18 @@
-import { annotateInvalidated } from "@/lib/content-hash";
 import { resolveAgentFromRequest } from "@/lib/agent-service";
+import { annotateInvalidated } from "@/lib/content-hash";
 import { decryptItemsSensitiveFields } from "@/lib/crypto/fields";
-import { jsonError, jsonOk } from "@/lib/http";
+import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { itemHasFinalDecision } from "@/lib/items-logic";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemEventRow, ItemRow, ItemStatus } from "@/lib/types";
 import { inboxQuerySchema } from "@/lib/validation";
 import { requireRequest } from "@/lib/require-request";
+
+/** Explicit column projection — never expose owner's WebAuthn credential_id to agents. */
+const AGENT_INBOX_EVENT_COLUMNS =
+  "id, item_id, actor_type, agent_id, action, option_key, reply_text, verified_at, content_hash, created_at";
+
+const INBOX_ITEMS_LIMIT = 200;
 
 export async function GET(request: Request) {
   await requireRequest();
@@ -22,23 +28,21 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const sinceRaw = url.searchParams.get("since");
-  const parsed = inboxQuerySchema.safeParse({
-    since: sinceRaw === null || sinceRaw === "" ? undefined : sinceRaw,
-  });
+  const sinceRaw = url.searchParams.get("since") ?? undefined;
+  const parsed = inboxQuerySchema.safeParse({ since: sinceRaw });
   if (!parsed.success) {
-    return jsonError(400, "invalid query", {
-      details: parsed.error.flatten(),
-    });
+    return jsonError(400, "invalid query");
   }
-  const since = parsed.data.since;
+
+  const since = parsed.data.since ?? null;
 
   let query = supabase
     .from("items")
     .select("*")
     .eq("agent_id", auth.agent.agentId)
     .neq("status", "open")
-    .order("updated_at", { ascending: true });
+    .order("updated_at", { ascending: false })
+    .limit(INBOX_ITEMS_LIMIT);
 
   if (since) {
     query = query.gte("updated_at", since);
@@ -53,24 +57,38 @@ export async function GET(request: Request) {
     (item) => itemHasFinalDecision(item.status as ItemStatus),
   );
 
-  const results = [];
-  for (const item of decided) {
-    const { data: events } = await supabase
-      .from("item_events")
-      .select("*")
-      .eq("item_id", item.id)
-      .in("action", ["approve", "reject", "reply", "withdraw"])
-      .order("created_at", { ascending: true });
-
-    const annotated = ((events ?? []) as ItemEventRow[]).map((event) =>
-      annotateInvalidated(event, item.content_hash),
-    );
-
-    results.push({
-      item,
-      decisions: annotated,
-    });
+  if (decided.length === 0) {
+    return jsonOkNoStore({ since, items: [] });
   }
 
-  return jsonOk({ since, items: results });
+  const itemIds = decided.map((item) => item.id);
+  const { data: allEvents, error: eventsError } = await supabase
+    .from("item_events")
+    .select(AGENT_INBOX_EVENT_COLUMNS)
+    .in("item_id", itemIds)
+    .in("action", ["approve", "reject", "reply", "withdraw"])
+    .order("created_at", { ascending: true });
+
+  if (eventsError) {
+    return jsonError(500, "failed to load inbox decisions");
+  }
+
+  const eventsByItem = new Map<string, ItemEventRow[]>();
+  for (const ev of (allEvents ?? []) as ItemEventRow[]) {
+    const bucket = eventsByItem.get(ev.item_id) ?? [];
+    bucket.push(ev);
+    eventsByItem.set(ev.item_id, bucket);
+  }
+
+  const results = decided.map((item) => {
+    const events = eventsByItem.get(item.id) ?? [];
+    return {
+      item,
+      decisions: events.map((event) =>
+        annotateInvalidated(event, item.content_hash),
+      ),
+    };
+  });
+
+  return jsonOkNoStore({ since, items: results });
 }

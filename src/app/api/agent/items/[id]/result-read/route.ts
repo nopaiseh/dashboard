@@ -1,6 +1,6 @@
 import { resolveAgentFromRequest } from "@/lib/agent-service";
 import { decryptItemSensitiveFields } from "@/lib/crypto/fields";
-import { jsonError, jsonOk } from "@/lib/http";
+import { jsonError, jsonOkNoStore } from "@/lib/http";
 import {
   isPgConflict,
   isPgForbidden,
@@ -54,7 +54,10 @@ export async function POST(request: Request, context: RouteContext) {
     if (isPgNotFound(error)) {
       return jsonError(404, "item not found");
     }
-    console.error("mark_item_result_read failed", error);
+    console.error("mark_item_result_read failed", {
+      itemId: parsed.data,
+      code: (error as { code?: string }).code ?? "unknown",
+    });
     return jsonError(500, "failed to mark result read");
   }
 
@@ -62,7 +65,7 @@ export async function POST(request: Request, context: RouteContext) {
     return jsonError(404, "item not found");
   }
 
-  return jsonOk({
+  return jsonOkNoStore({
     item: decryptItemSensitiveFields(data as ItemRow),
   });
 }

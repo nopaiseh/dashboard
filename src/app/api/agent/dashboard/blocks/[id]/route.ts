@@ -32,6 +32,7 @@ import {
   isPgForbidden,
   isPgNotFound,
 } from "@/lib/pg-errors";
+import { isValidUuid } from "@/lib/read/ids";
 import { getServiceClient } from "@/lib/supabase/server";
 import { patchDashboardBlockSchema } from "@/lib/validation";
 import { requireRequest } from "@/lib/require-request";
@@ -65,6 +66,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     return jsonError(auth.status, auth.error, {
       retryAfterSeconds: auth.retryAfterSeconds,
     });
+  }
+
+  if (!isValidUuid(id)) {
+    return jsonError(404, "block not found");
   }
 
   let body: unknown;

@@ -26,6 +26,7 @@ export const webauthnCredentialPayloadSchema = z
 
 const httpsUrl = z
   .string()
+  .max(2048)
   .url()
   .refine((u) => u.startsWith("https://"), {
     message: "source_url must be https",
@@ -500,14 +501,21 @@ export const upsertDashboardBlockSchema = z
 
 export const createDashboardSectionSchema = z
   .object({
-    category: z.string().min(1).max(DASHBOARD_CATEGORY_MAX),
+    category: z
+      .string()
+      .transform((s) => normalizeDashboardCategory(s))
+      .pipe(z.string().min(1).max(DASHBOARD_CATEGORY_MAX)),
     sort_order: z.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
 
 export const patchDashboardSectionSchema = z
   .object({
-    category: z.string().min(1).max(DASHBOARD_CATEGORY_MAX).optional(),
+    category: z
+      .string()
+      .transform((s) => normalizeDashboardCategory(s))
+      .pipe(z.string().min(1).max(DASHBOARD_CATEGORY_MAX))
+      .optional(),
     sort_order: z.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
