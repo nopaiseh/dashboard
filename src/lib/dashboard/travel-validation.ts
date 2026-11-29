@@ -66,7 +66,8 @@ const travelAmount = z
 export function travelTextLooksLikeUrlOrScript(value: string): boolean {
   if (/javascript\s*:/i.test(value)) return true;
   const trimmed = value.trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return true;
+  if (/^(?:data|vbscript|file|blob)\s*:/i.test(trimmed)) return true;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return true;
   if (/https?:\/\//i.test(trimmed)) return true;
   if (/www\./i.test(trimmed)) return true;
   return false;

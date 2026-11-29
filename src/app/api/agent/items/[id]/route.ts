@@ -4,13 +4,14 @@ import {
   encryptField,
   encryptNullableField,
 } from "@/lib/crypto/fields";
-import { jsonError, jsonOk } from "@/lib/http";
+import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { planAgentPatch } from "@/lib/items-logic";
 import {
   isPgConflict,
   isPgForbidden,
   isPgNotFound,
 } from "@/lib/pg-errors";
+import { isValidUuid } from "@/lib/read/ids";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemRow } from "@/lib/types";
 import {
@@ -33,6 +34,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     return jsonError(auth.status, auth.error, {
       retryAfterSeconds: auth.retryAfterSeconds,
     });
+  }
+
+  if (!isValidUuid(id)) {
+    return jsonError(404, "item not found");
   }
 
   let body: unknown;
@@ -121,7 +126,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (isPgNotFound(error)) {
       return jsonError(404, "item not found");
     }
-    console.error("apply_agent_item_patch failed", error);
+    console.error("apply_agent_item_patch failed", {
+      itemId: id,
+      code: (error as { code?: string }).code ?? "unknown",
+    });
     return jsonError(500, "failed to update item");
   }
 
@@ -130,7 +138,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const rpcItem = (data as { item: ItemRow }).item;
-  return jsonOk({
+  return jsonOkNoStore({
     item: decryptItemSensitiveFields(rpcItem),
     content_reopened: plan.contentReopened,
   });

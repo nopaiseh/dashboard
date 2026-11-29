@@ -265,8 +265,22 @@ export async function loadHeldItems(): Promise<ItemWithMeta[]> {
 }
 
 export async function loadOpenApprovals(limit = 20): Promise<ItemWithMeta[]> {
-  const items = await loadItemsByKind("approval", "open");
-  return items.slice(0, limit);
+  await ensureSession();
+  const supabase = getServiceClient();
+  const { data, error } = await supabase
+    .from("items")
+    .select(ITEM_COLUMNS)
+    .eq("kind", "approval")
+    .eq("status", "open")
+    .order("last_activity_at", { ascending: false })
+    .limit(limit);
+  assertNoError("failed to load open approvals", error, "items");
+  const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
+  const [agents, invalidated] = await Promise.all([
+    loadAgentsMap(),
+    findInvalidatedApprovalIds(items),
+  ]);
+  return attachMeta(items, agents, invalidated);
 }
 
 export async function loadCounts(now: Date = new Date()): Promise<Counts> {

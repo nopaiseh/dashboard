@@ -1129,4 +1129,19 @@ describe("travel write 400 issues (zod, no value echo)", () => {
       ),
     ).toBe(true);
   });
+
+  it("rejects NRIC/long-digit trip slugs in block_key and allows Note: prefix in travel text", async () => {
+    const { parseTravelBlockKey } = await import("@/lib/travel-block-keys");
+    expect(parseTravelBlockKey("travel_s1234567a_overview")).toBeNull();
+    expect(parseTravelBlockKey("travel_123456789012_overview")).toBeNull();
+    expect(parseTravelBlockKey("travel_kl2027_overview")).not.toBeNull();
+
+    const { travelTextLooksLikeUrlOrScript } = await import(
+      "@/lib/dashboard/travel-validation"
+    );
+    expect(travelTextLooksLikeUrlOrScript("Note: arrive early")).toBe(false);
+    expect(travelTextLooksLikeUrlOrScript("Check-in: 15:00")).toBe(false);
+    expect(travelTextLooksLikeUrlOrScript("javascript:alert(1)")).toBe(true);
+    expect(travelTextLooksLikeUrlOrScript("https://example.com")).toBe(true);
+  });
 });

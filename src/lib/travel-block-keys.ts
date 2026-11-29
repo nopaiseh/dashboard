@@ -49,6 +49,10 @@ export type ParsedTravelBlockKey = {
  * Parse a travel block_key. Longest-suffix slot match so
  * `packing_emergency` wins over a shorter suffix.
  */
+/** Reject NRIC/FIN shapes or 9+ digit runs embedded in a travel trip slug. */
+const TRIP_NRIC_RE = /(?:^|[-_])[stfgm]\d{7}[a-z](?:$|[-_])/i;
+const TRIP_LONG_DIGITS_RE = /\d{9,}/;
+
 export function parseTravelBlockKey(
   key: string,
 ): ParsedTravelBlockKey | null {
@@ -61,7 +65,11 @@ export function parseTravelBlockKey(
     const suffix = `_${slot}`;
     if (rest.endsWith(suffix)) {
       const trip = rest.slice(0, rest.length - suffix.length);
-      if (TRAVEL_TRIP_SLUG_RE.test(trip)) {
+      if (
+        TRAVEL_TRIP_SLUG_RE.test(trip) &&
+        !TRIP_NRIC_RE.test(trip) &&
+        !TRIP_LONG_DIGITS_RE.test(trip)
+      ) {
         return { trip, slot, key };
       }
     }

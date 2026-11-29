@@ -5,6 +5,7 @@ import type { DashboardSectionRow } from "@/lib/dashboard/types";
 import { assertAgentIsCategoryWriter } from "@/lib/dashboard/writers";
 import { dashboardInvalidPayloadResponse } from "@/lib/dashboard/write-errors";
 import { jsonError, jsonOk } from "@/lib/http";
+import { isValidUuid } from "@/lib/read/ids";
 import { getServiceClient } from "@/lib/supabase/server";
 import { patchDashboardSectionSchema } from "@/lib/validation";
 import { requireRequest } from "@/lib/require-request";
@@ -23,6 +24,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     return jsonError(auth.status, auth.error, {
       retryAfterSeconds: auth.retryAfterSeconds,
     });
+  }
+
+  if (!isValidUuid(id)) {
+    return jsonError(404, "section not found");
   }
 
   let body: unknown;
@@ -74,6 +79,19 @@ export async function PATCH(request: Request, context: RouteContext) {
     );
     if (!nextWriter.ok) {
       return jsonError(nextWriter.status, nextWriter.error);
+    }
+    if (parsed.data.category !== sectionRow.category) {
+      const { data: existingBlocks, error: blockCheckError } = await supabase
+        .from("dashboard_blocks")
+        .select("id")
+        .eq("section_id", id)
+        .limit(1);
+      if (blockCheckError) {
+        return jsonError(500, "failed to verify section blocks");
+      }
+      if (existingBlocks && existingBlocks.length > 0) {
+        return jsonError(409, "cannot change category of non-empty section");
+      }
     }
   }
 
