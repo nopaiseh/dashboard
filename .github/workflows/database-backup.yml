@@ -194,13 +194,13 @@ jobs:
           SQL
 
           # roles.sql：部分语句会因「角色已存在 / 无法创建或改动 Supabase 托管角色」失败。
-          # 这些噪声与业务数据无关；仅当出现其它 ERROR 时失败。不打印 SQL 正文。
+          # 不加 ON_ERROR_STOP，确保后续全部语句都会执行；仅当出现其它 ERROR 时失败。不打印 SQL 正文。
           set +e
-          psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 \
+          psql "$SCRATCH_DATABASE_URL" \
             -f restore/roles.sql >roles_restore.log 2>&1
           roles_rc=$?
           set -e
-          if [ "$roles_rc" -ne 0 ]; then
+          if [ "$roles_rc" -ne 0 ] || grep -Eq '^ERROR:' roles_restore.log; then
             if grep -E '^ERROR:' roles_restore.log \
               | grep -Eiv \
                 -e 'already exists' \

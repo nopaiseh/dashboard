@@ -31,26 +31,25 @@ import {
   resetFieldKeyringCache,
 } from "../src/lib/crypto/fields-core";
 
+type BackfillItemRowWithUpdatedAt = BackfillItemRow & {
+  updated_at: string;
+};
+
 async function casUpdateItem(
   supabase: SupabaseClient,
-  row: BackfillItemRow,
+  row: BackfillItemRowWithUpdatedAt,
   plan: Extract<ReturnType<typeof planItemBackfill>, { action: "update" }>,
 ): Promise<"updated" | "cas_skipped"> {
-  let query = supabase
+  // CAS on (id, content_hash, updated_at) so large body/source_url values
+  // are never serialized into PostgREST URL query parameters (avoids HTTP 414
+  // and keeps sensitive plaintext out of proxy access logs).
+  const { data, error } = await supabase
     .from("items")
     .update(plan.patch)
     .eq("id", row.id)
-    .eq("title", plan.expected.title)
-    .eq("body", plan.expected.body)
-    .eq("content_hash", plan.expected.content_hash);
-
-  if (plan.expected.source_url === null) {
-    query = query.is("source_url", null);
-  } else {
-    query = query.eq("source_url", plan.expected.source_url);
-  }
-
-  const { data, error } = await query.select("id");
+    .eq("content_hash", plan.expected.content_hash)
+    .eq("updated_at", row.updated_at)
+    .select("id");
   if (error) {
     throw new Error(`failed CAS update item id=${row.id}`);
   }
@@ -130,7 +129,9 @@ async function main(): Promise<void> {
   for (;;) {
     const { data, error } = await supabase
       .from("items")
-      .select("id, title, body, source_url, kind, options, due_at, content_hash")
+      .select(
+        "id, title, body, source_url, kind, options, due_at, content_hash, updated_at",
+      )
       .order("id", { ascending: true })
       .range(offset, offset + batchSize - 1);
 
@@ -138,7 +139,7 @@ async function main(): Promise<void> {
       throw new Error(`failed to load items batch at offset ${offset}`);
     }
 
-    const rows = (data ?? []) as BackfillItemRow[];
+    const rows = (data ?? []) as BackfillItemRowWithUpdatedAt[];
     if (rows.length === 0) break;
 
     for (const row of rows) {

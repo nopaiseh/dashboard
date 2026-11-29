@@ -62,12 +62,12 @@ EXCEPTION
 END $$;
 SQL
 
-# 3) roles.sql：容忍「已存在 / 无法改动 Supabase 托管角色」类 ERROR；其它 ERROR 应失败
+# 3) roles.sql：不加 ON_ERROR_STOP 以执行全部语句，容忍「已存在 / 无法改动 Supabase 托管角色」类 ERROR；其它 ERROR 应失败
 set +e
-psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f roles.sql >roles_restore.log 2>&1
+psql "$SCRATCH_DATABASE_URL" -f roles.sql >roles_restore.log 2>&1
 roles_rc=$?
 set -e
-if [ "$roles_rc" -ne 0 ]; then
+if [ "$roles_rc" -ne 0 ] || grep -Eq '^ERROR:' roles_restore.log; then
   if grep -E '^ERROR:' roles_restore.log \
     | grep -Eiv \
       -e 'already exists' \

@@ -33,4 +33,4 @@ npm run build
 
 ## 通行密钥
 
-首次登记（魔法链接 / `/setup`）已关闭。登录走 `/login` 通行密钥。新设备登记走已登录 + passkey 签发的 invite 一次性令牌（`POST /api/auth/register/invite`）；目前无专用 UI，见 [docs/architecture.md](docs/architecture.md)。
+首次登记（魔法链接 / `/setup`）已关闭。登录走 `/login` 通行密钥。新设备登记走已登录 + passkey 签发的 invite 一次性令牌（`POST /api/auth/register/invite`），可在顶部导航「添加新设备」面板触发，见 [docs/architecture.md](docs/architecture.md)。
