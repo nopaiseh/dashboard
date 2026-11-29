@@ -20,37 +20,34 @@ export function ItemList({
   }
 
   return (
-    <div className={"qj-list"} role="list">
+    <ul className={"qj-list"}>
       {items.map((item) => (
-        <Link
-          key={item.id}
-          href={`/items/${item.id}`}
-          className={"qj-item"}
-          role="listitem"
-        >
-          <div className={"qj-itemHead"}>
-            <StatusChip status={item.status} />
-            <ProjectChip project={item.project} />
-            {item.result_read != null ? (
-              <ReadChip read={item.result_read} />
+        <li key={item.id}>
+          <Link href={`/items/${item.id}`} className={"qj-item"}>
+            <div className={"qj-itemHead"}>
+              <StatusChip status={item.status} />
+              <ProjectChip project={item.project} />
+              {item.result_read != null ? (
+                <ReadChip read={item.result_read} />
+              ) : null}
+              <span className={"qj-itemTitle"}>{item.title}</span>
+            </div>
+            {item.invalidated_approval ? (
+              <WarnChip>{INVALIDATED_APPROVAL_LABEL}</WarnChip>
             ) : null}
-            <span className={"qj-itemTitle"}>{item.title}</span>
-          </div>
-          {item.invalidated_approval ? (
-            <WarnChip>{INVALIDATED_APPROVAL_LABEL}</WarnChip>
-          ) : null}
-          <div className={"qj-itemFoot"}>
-            <span>
-              <b>{item.agent_name}</b>
-            </span>
-            {item.due_at ? <span>截止 {formatDueDate(item.due_at)}</span> : null}
-            {item.source_url ? (
-              <span>来源 {sourceLinkLabel(item.source_url)}</span>
-            ) : null}
-            <span>{formatShortDate(item.last_activity_at)}</span>
-          </div>
-        </Link>
+            <div className={"qj-itemFoot"}>
+              <span>
+                <b>{item.agent_name}</b>
+              </span>
+              {item.due_at ? <span>截止 {formatDueDate(item.due_at)}</span> : null}
+              {item.source_url ? (
+                <span>来源 {sourceLinkLabel(item.source_url)}</span>
+              ) : null}
+              <span>{formatShortDate(item.last_activity_at)}</span>
+            </div>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

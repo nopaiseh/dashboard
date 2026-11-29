@@ -592,4 +592,23 @@ describe("bank UI render (FAKE)", () => {
     // S$ 进度里程碑仍为金额
     expect(html).toContain("2027-12 · S$10,000.00");
   });
+
+  it("strict CSP: Bank components emit zero inline style attributes", () => {
+    const model = parseBankModel(buildSampleBankDashboard().sections[0]!);
+    const overviewHtml = renderToStaticMarkup(
+      createElement(BankOverview, { model, sampleMode: true }),
+    );
+    const goalsHtml = renderToStaticMarkup(
+      createElement(BankGoals, { model, sampleMode: true }),
+    );
+    const ledgerHtml = renderToStaticMarkup(
+      createElement(BankLedgerPanel, { model, sampleMode: true }),
+    );
+    const barHtml = renderToStaticMarkup(
+      createElement(BankProgressBar, { progress: 120 }),
+    );
+    for (const html of [overviewHtml, goalsHtml, ledgerHtml, barHtml]) {
+      expect(html).not.toMatch(/\sstyle="/);
+    }
+  });
 });

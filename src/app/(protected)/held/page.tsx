@@ -9,8 +9,10 @@ export const instant = false;
 export default async function HeldPage() {
   await connection();
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const items = await loadHeldItems();
+    const [{ siteName, counts }, items] = await Promise.all([
+      loadShellData(),
+      loadHeldItems(),
+    ]);
 
     return (
       <AppShell active="held" counts={counts} siteName={siteName}>

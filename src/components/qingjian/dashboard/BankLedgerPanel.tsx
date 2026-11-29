@@ -1,5 +1,3 @@
-"use client";
-
 import {
   BANK_EMPTY,
   formatBankMoney,
@@ -44,10 +42,10 @@ export function BankLedgerPanel({
         </div>
       )}
 
-      <div className={"card"} style={{ marginTop: "0.9rem" }}>
+      <div className={"card k-bankMt"}>
         <h3>说明</h3>
         {!model.assumptions || model.assumptions.length === 0 ? (
-          <p className={"mut"} style={{ margin: "0.5rem 0 0" }}>
+          <p className={"mut k-bankEmptyMut"}>
             {BANK_EMPTY}
           </p>
         ) : (
@@ -104,13 +102,13 @@ function MonthBlock({
         <div className={"led"}>
           <h4>收入</h4>
           {inLines.length === 0 ? (
-            <p className={"mut"} style={{ fontSize: "0.8125rem" }}>
+            <p className={"mut k-bankLedEmpty"}>
               {BANK_EMPTY}
             </p>
           ) : (
-            inLines.map((line) => (
+            inLines.map((line, idx) => (
               <LedgerLine
-                key={`in-${line.category}-${line.amount}`}
+                key={`in-${line.category}-${idx}`}
                 label={categoryLabel(line.category)}
                 amount={line.amount}
                 max={inMax}
@@ -122,13 +120,13 @@ function MonthBlock({
         <div className={"led"}>
           <h4>支出</h4>
           {outLines.length === 0 ? (
-            <p className={"mut"} style={{ fontSize: "0.8125rem" }}>
+            <p className={"mut k-bankLedEmpty"}>
               {BANK_EMPTY}
             </p>
           ) : (
-            outLines.map((line) => (
+            outLines.map((line, idx) => (
               <LedgerLine
-                key={`out-${line.category}-${line.amount}`}
+                key={`out-${line.category}-${idx}`}
                 label={categoryLabel(line.category)}
                 amount={line.amount}
                 max={outMax}
@@ -158,12 +156,19 @@ function LedgerLine({
   tone: "in" | "out";
 }) {
   const pct = Math.max(3, Math.round((amount / max) * 100));
-  const color = tone === "in" ? "#2d5a47" : "#c08a3e";
   return (
     <div className={"ln"}>
       <span>{label}</span>
       <div className={"b"}>
-        <i style={{ width: `${pct}%`, background: color }} />
+        <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+          <rect
+            x={0}
+            y={0}
+            width={pct}
+            height={6}
+            className={tone === "in" ? "k-bankLedIn" : "k-bankLedOut"}
+          />
+        </svg>
       </div>
       <em>{formatBankMoney(amount, 0)}</em>
     </div>

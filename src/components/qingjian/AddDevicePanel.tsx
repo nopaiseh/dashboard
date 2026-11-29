@@ -41,11 +41,20 @@ export function AddDevicePanel({
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(initialError);
   const [inviteUrl, setInviteUrl] = useState<string | null>(initialInviteUrl);
   const [expiresAt, setExpiresAt] = useState<string | null>(initialExpiresAt);
   const [copyStatus, setCopyStatus] = useState<string>("");
+  const pendingRef = useRef(pending);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    pendingRef.current = pending;
+    onCloseRef.current = onClose;
+  }, [pending, onClose]);
   const isClient = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -54,13 +63,47 @@ export function AddDevicePanel({
 
   useEffect(() => {
     if (!open) return;
-    closeRef.current?.focus();
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    (copyRef.current ?? closeRef.current)?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !pending) onClose();
+      if (e.key === "Escape" && !pendingRef.current) {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusables = Array.from(
+          dialogRef.current?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ) ?? [],
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, pending, onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prevFocusRef.current?.focus?.();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open && inviteUrl) {
+      copyRef.current?.focus();
+    }
+  }, [open, inviteUrl]);
 
   if (!open) return null;
   if (!disablePortal && !isClient) return null;
@@ -102,6 +145,7 @@ export function AddDevicePanel({
       }}
     >
       <div
+        ref={dialogRef}
         className={"qj-sheet"}
         role="dialog"
         aria-modal="true"
@@ -127,6 +171,7 @@ export function AddDevicePanel({
             </p>
             <div className={"qj-actions"}>
               <button
+                ref={copyRef}
                 type="button"
                 className={"qj-btn"}
                 aria-label="复制登记链接"

@@ -34,7 +34,14 @@ export function SessionIdleGuard({
     initialSession?.expiresAt ?? null,
   );
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    "renew" | "logout" | null
+  >(null);
+  const busy = pendingAction !== null;
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
   const [available, setAvailable] = useState(initialSession != null);
   const [absoluteCap, setAbsoluteCap] = useState(false);
   /** 「立即登出」失败时的行内错误；到期强制登出不走此路径。 */
@@ -169,24 +176,29 @@ export function SessionIdleGuard({
     setNow(Date.now());
   }, [available, absoluteCap, applyExpiresAt]);
 
+  const plan = expiresAt != null ? computeIdlePlan(expiresAt, now) : null;
+  const dismissedForCurrent =
+    expiresAt != null && dismissedCapExpiresAt === expiresAt;
+  const showWarn = Boolean(plan?.showWarn && available && !dismissedForCurrent);
+  const showWarnRef = useRef(false);
   useEffect(() => {
-    if (disableActivity || !available) return;
+    showWarnRef.current = showWarn;
+  }, [showWarn]);
+
+  useEffect(() => {
+    if (disableActivity || !available || showWarn) return;
     function onActivity() {
+      if (showWarnRef.current || busyRef.current) return;
       void tryRenewFromActivity();
     }
-    // 节流在 tryRenew 内；事件本身轻量
+    // 节流在 tryRenew 内；对话框打开时不自动续期，避免点击「立即登出」冒泡触发续期竞态
     window.addEventListener("click", onActivity, { passive: true });
     window.addEventListener("keydown", onActivity, { passive: true });
     return () => {
       window.removeEventListener("click", onActivity);
       window.removeEventListener("keydown", onActivity);
     };
-  }, [disableActivity, available, tryRenewFromActivity]);
-
-  const plan = expiresAt != null ? computeIdlePlan(expiresAt, now) : null;
-  const dismissedForCurrent =
-    expiresAt != null && dismissedCapExpiresAt === expiresAt;
-  const showWarn = Boolean(plan?.showWarn && available && !dismissedForCurrent);
+  }, [disableActivity, available, showWarn, tryRenewFromActivity]);
 
   const onContinue = useCallback(async () => {
     if (busy) return;
@@ -197,7 +209,7 @@ export function SessionIdleGuard({
       if (current != null) setDismissedCapExpiresAt(current);
       return;
     }
-    setBusy(true);
+    setPendingAction("renew");
     try {
       const prev = expiresAtRef.current;
       const session = await renewSession();
@@ -214,20 +226,20 @@ export function SessionIdleGuard({
       applyExpiresAt(session.expiresAt);
       setNow(Date.now());
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   }, [busy, absoluteCap, applyExpiresAt]);
 
   const onLogoutNow = useCallback(async () => {
     if (busy) return;
-    setBusy(true);
+    setPendingAction("logout");
     setLogoutError(null);
     try {
       // 用户主动点「立即登出」：失败则留在对话框提示，勿带闲置文案跳登录
       const ok = await logout({ reason: "idle" });
       if (!ok) setLogoutError(LOGOUT_FAILED);
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   }, [busy]);
 
@@ -245,6 +257,7 @@ export function SessionIdleGuard({
       open={showWarn}
       remainingMs={plan?.remainingMs ?? 0}
       busy={busy}
+      pendingAction={pendingAction}
       absoluteCap={absoluteCap}
       error={logoutError}
       onContinue={handleContinue}

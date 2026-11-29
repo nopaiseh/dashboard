@@ -308,9 +308,28 @@ export function StackedTrendChart({
   const hovered = points.find((p) => p.t === hover) ?? null;
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (
+      e.key !== "ArrowLeft" &&
+      e.key !== "ArrowRight" &&
+      e.key !== "Home" &&
+      e.key !== "End"
+    ) {
+      return;
+    }
     e.preventDefault();
-    setRange(e.key === "ArrowLeft" ? "12m" : "all");
+    const next: ChartRangeMode =
+      e.key === "Home"
+        ? "12m"
+        : e.key === "End"
+          ? "all"
+          : range === "12m"
+            ? "all"
+            : "12m";
+    setRange(next);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]',
+    );
+    tabs[next === "12m" ? 0 : 1]?.focus();
   };
 
   return (
@@ -334,6 +353,7 @@ export function StackedTrendChart({
               type="button"
               role="tab"
               aria-selected={range === "12m"}
+              tabIndex={range === "12m" ? 0 : -1}
               className={range === "12m" ? "opt on" : "opt"}
               onClick={() => setRange("12m")}
             >
@@ -343,6 +363,7 @@ export function StackedTrendChart({
               type="button"
               role="tab"
               aria-selected={range === "all"}
+              tabIndex={range === "all" ? 0 : -1}
               className={range === "all" ? "opt on" : "opt"}
               onClick={() => setRange("all")}
             >

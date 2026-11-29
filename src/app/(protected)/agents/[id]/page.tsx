@@ -24,11 +24,13 @@ export default async function AgentDetailPage({ params }: PageProps) {
   }
 
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const result = await loadItemsForAgent(id);
+    const [{ siteName, counts }, result, agentsWithTokens] = await Promise.all([
+      loadShellData(),
+      loadItemsForAgent(id),
+      listAgentsWithTokens(getServiceClient()),
+    ]);
     if (!result) notFound();
 
-    const agentsWithTokens = await listAgentsWithTokens(getServiceClient());
     const agentTokens = agentsWithTokens.filter((a) => a.id === id);
 
     return (

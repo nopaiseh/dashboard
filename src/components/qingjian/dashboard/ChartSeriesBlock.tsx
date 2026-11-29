@@ -60,6 +60,28 @@ export function ChartSeriesBlock({ view }: { view: ChartSeriesView }) {
           className={"qj-dashChartTabs"}
           role="tablist"
           aria-label="走势时间范围"
+          onKeyDown={(e) => {
+            if (
+              e.key !== "ArrowLeft" &&
+              e.key !== "ArrowRight" &&
+              e.key !== "Home" &&
+              e.key !== "End"
+            ) {
+              return;
+            }
+            e.preventDefault();
+            const next: ChartRangeMode =
+              e.key === "Home"
+                ? "12m"
+                : e.key === "End"
+                  ? "all"
+                  : range === "12m"
+                    ? "all"
+                    : "12m";
+            setRange(next);
+            const nextId = next === "12m" ? `${baseId}-12m` : `${baseId}-all`;
+            document.getElementById(nextId)?.focus();
+          }}
         >
           <RangeTab
             id={`${baseId}-12m`}

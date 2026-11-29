@@ -10,8 +10,10 @@ export const instant = false;
 export default async function PendingPage() {
   await connection();
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const items = await loadItemsByKind("approval", "open");
+    const [{ siteName, counts }, items] = await Promise.all([
+      loadShellData(),
+      loadItemsByKind("approval", "open"),
+    ]);
 
     return (
       <AppShell active="pending" counts={counts} siteName={siteName}>

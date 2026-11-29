@@ -25,8 +25,10 @@ export default async function DashboardCategoryPage({ params }: PageProps) {
   }
 
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const dashboard = await loadDashboard();
+    const [{ siteName, counts }, dashboard] = await Promise.all([
+      loadShellData(),
+      loadDashboard(),
+    ]);
     const matched = findSectionsByCategory(dashboard.sections, category);
     if (matched.length === 0) {
       notFound();

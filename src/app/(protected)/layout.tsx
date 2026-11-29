@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { SessionIdleGuard } from "@/components/qingjian/SessionIdleGuard";
 import { requireSessionOrRedirect } from "@/lib/auth-guard";
 
 /**
@@ -14,5 +15,10 @@ export default async function ProtectedLayout({
 }>) {
   await connection();
   await requireSessionOrRedirect();
-  return children;
+  return (
+    <>
+      {children}
+      <SessionIdleGuard />
+    </>
+  );
 }

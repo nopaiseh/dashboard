@@ -10,8 +10,10 @@ export const instant = false;
 export default async function AgentsPage() {
   await connection();
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const agents = await loadSisterCards();
+    const [{ siteName, counts }, agents] = await Promise.all([
+      loadShellData(),
+      loadSisterCards(),
+    ]);
 
     return (
       <AppShell active="agents" counts={counts} siteName={siteName}>
