@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildCspHeader, generateCspNonce } from "@/lib/security-headers";
+import {
+  STATIC_SECURITY_HEADERS,
+  buildCspHeader,
+  generateCspNonce,
+} from "@/lib/security-headers";
 
 const SECRET = "test-session-secret-at-least-32-chars!!";
 
@@ -41,5 +45,9 @@ describe("CSP nonce", () => {
     expect(nonceB).toBeTruthy();
     expect(nonceA).not.toBe(nonceB);
     expect(cspA).toContain("'strict-dynamic'");
+  });
+
+  it("site-wide headers already include Referrer-Policy no-referrer", () => {
+    expect(STATIC_SECURITY_HEADERS["Referrer-Policy"]).toBe("no-referrer");
   });
 });

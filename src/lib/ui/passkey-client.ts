@@ -60,6 +60,48 @@ export async function loginWithPasskey(): Promise<void> {
 }
 
 /**
+ * 已登录所有者签发新设备登记令牌：
+ * GET /api/auth/options → 断言 → POST /api/auth/register/invite。
+ * 不把 token 写入 storage / 控制台。
+ */
+export async function issueRegisterInviteWithPasskey(): Promise<{
+  token: string;
+  expires_at: string;
+}> {
+  const optRes = await fetch("/api/auth/options", { method: "GET" });
+  if (optRes.status === 429) {
+    throw new PasskeyError("locked", 429);
+  }
+  if (!optRes.ok) {
+    throw new PasskeyError(await readError(optRes), optRes.status);
+  }
+  const optBody = (await optRes.json()) as {
+    challenge_id: string;
+    options: PublicKeyCredentialRequestOptionsJSON;
+  };
+
+  const assertion = await startAuthentication({
+    optionsJSON: optBody.options,
+  });
+
+  const inviteRes = await fetch("/api/auth/register/invite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      challenge_id: optBody.challenge_id,
+      assertion,
+    }),
+  });
+  if (!inviteRes.ok) {
+    throw new PasskeyError(await readError(inviteRes), inviteRes.status);
+  }
+  return (await inviteRes.json()) as {
+    token: string;
+    expires_at: string;
+  };
+}
+
+/**
  * 新设备登记：须带 invite 一次性 token → options → startRegistration → verify。
  */
 export async function registerWithPasskey(token: string): Promise<void> {

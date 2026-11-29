@@ -6,9 +6,13 @@ import { getSiteName } from "@/lib/env";
 export const instant = false;
 
 /**
- * 登录页：站名、通行密钥按钮，以及中性的首次注册入口（不查询凭据状态）。
+ * 登录页：站名、通行密钥按钮；仅当 URL 带 invite 时显示登记入口。
  */
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite?: string | string[] }>;
+}) {
   await connection();
 
   let siteName = "nopaiseh";
@@ -18,5 +22,10 @@ export default async function LoginPage() {
     siteName = "nopaiseh";
   }
 
-  return <LoginForm siteName={siteName} />;
+  const params = await searchParams;
+  const raw = params.invite;
+  const inviteToken =
+    typeof raw === "string" && raw.length > 0 ? raw : null;
+
+  return <LoginForm siteName={siteName} inviteToken={inviteToken} />;
 }
