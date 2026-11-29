@@ -18,15 +18,17 @@ import { IdleTimeoutDialog } from "./IdleTimeoutDialog";
  * 用户活动节流续期；跨标签同步；页面隐藏/恢复时重新校准。
  * session 接口不可用时静默降级（不弹窗、不报错）。
  */
-export function SessionIdleGuard({
+type SessionIdleGuardProps = {
   /** 测试用：注入初始会话，跳过首轮 GET。 */
-  initialSession = null,
-  /** 测试用：禁用活动监听。 */
-  disableActivity = false,
-}: {
   initialSession?: SessionInfo | null;
+  /** 测试用：禁用活动监听。 */
   disableActivity?: boolean;
-} = {}) {
+};
+
+export function SessionIdleGuard({
+  initialSession = null,
+  disableActivity = false,
+}: SessionIdleGuardProps) {
   const [expiresAt, setExpiresAt] = useState<number | null>(
     initialSession?.expiresAt ?? null,
   );
@@ -191,7 +193,7 @@ export function SessionIdleGuard({
         setAbsoluteCap(true);
         applyExpiresAt(session.expiresAt);
         setNow(Date.now());
-        // 先展示上限文案；用户再次点「继续使用」才关闭，避免循环续期
+        // 先展示上限文案；用户再次点「知道了」才关闭，避免循环续期
         return;
       }
       applyExpiresAt(session.expiresAt);

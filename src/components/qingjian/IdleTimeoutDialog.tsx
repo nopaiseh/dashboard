@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   IDLE_CONTINUE_LABEL,
+  IDLE_GOT_IT_LABEL,
   IDLE_LOGOUT_NOW_LABEL,
   IDLE_TIMEOUT_BODY,
   IDLE_TIMEOUT_BODY_ABSOLUTE,
@@ -27,7 +28,7 @@ export function IdleTimeoutDialog({
   open,
   remainingMs,
   busy = false,
-  /** 已达绝对上限：改用上限文案，继续使用仅关闭（不暗示可延长）。 */
+  /** 已达绝对上限：改用上限文案，主按钮为「知道了」仅关闭（不暗示可延长）。 */
   absoluteCap = false,
   onContinue,
   onLogoutNow,
@@ -157,7 +158,11 @@ export function IdleTimeoutDialog({
             disabled={busy}
           >
             <span className="qj-btnRow">
-              {busy ? "续期中…" : IDLE_CONTINUE_LABEL}
+              {busy
+                ? "续期中…"
+                : absoluteCap
+                  ? IDLE_GOT_IT_LABEL
+                  : IDLE_CONTINUE_LABEL}
             </span>
           </button>
           <button
