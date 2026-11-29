@@ -1,10 +1,19 @@
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"] as const;
 
-/** 顶栏日期：11月26日 周四 · 新加坡 */
-export function formatHeaderDate(
+export type HeaderDateParts = {
+  /** e.g. 11月26日 */
+  date: string;
+  /** e.g. 周四 */
+  weekday: string;
+  /** e.g. 新加坡 */
+  location: string;
+};
+
+/** 顶栏日期各段；窄屏可只显示 date。 */
+export function formatHeaderDateParts(
   date: Date = new Date(),
   timeZone = "Asia/Singapore",
-): string {
+): HeaderDateParts {
   const parts = new Intl.DateTimeFormat("zh-CN", {
     timeZone,
     month: "numeric",
@@ -15,8 +24,22 @@ export function formatHeaderDate(
   const month = parts.find((p) => p.type === "month")?.value ?? "";
   const day = parts.find((p) => p.type === "day")?.value ?? "";
   const weekdayRaw = parts.find((p) => p.type === "weekday")?.value ?? "";
-  const weekday = weekdayRaw.replace(/^周/, "") || WEEKDAYS[date.getDay()];
-  return `${month}月${day}日 周${weekday} · 新加坡`;
+  const weekdayChar =
+    weekdayRaw.replace(/^周/, "") || WEEKDAYS[date.getDay()];
+  return {
+    date: `${month}月${day}日`,
+    weekday: `周${weekdayChar}`,
+    location: "新加坡",
+  };
+}
+
+/** 顶栏日期：11月26日 周四 · 新加坡 */
+export function formatHeaderDate(
+  date: Date = new Date(),
+  timeZone = "Asia/Singapore",
+): string {
+  const { date: d, weekday, location } = formatHeaderDateParts(date, timeZone);
+  return `${d} ${weekday} · ${location}`;
 }
 
 export function formatShortDate(

@@ -15,6 +15,18 @@ describe("ui format", () => {
     expect(formatHeaderDate(d)).toContain("新加坡");
   });
 
+  it("splits header date parts for narrow TopNav", async () => {
+    const { formatHeaderDateParts } = await import("@/lib/ui/format");
+    const d = new Date("2026-11-26T04:00:00.000Z");
+    const parts = formatHeaderDateParts(d);
+    expect(parts.date).toMatch(/11月26日/);
+    expect(parts.weekday).toMatch(/^周/);
+    expect(parts.location).toBe("新加坡");
+    expect(formatHeaderDate(d)).toBe(
+      `${parts.date} ${parts.weekday} · ${parts.location}`,
+    );
+  });
+
   it("formats relative activity times", () => {
     const now = new Date("2026-11-26T12:00:00+08:00");
     expect(formatShortDate("2026-11-26T11:20:00+08:00", now)).toMatch(/^今天/);

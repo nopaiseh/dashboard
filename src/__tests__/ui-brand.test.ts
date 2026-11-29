@@ -35,6 +35,9 @@ describe("nopaiseh brand wordmark a11y", () => {
     expect(html).toContain('aria-label="nopaiseh"');
     expect(html).toContain("qj-wordmarkSimple");
     expect(html).toContain('href="/"');
+    expect(html).toContain("qj-metaDate");
+    expect(html).toContain("qj-metaRest");
+    expect(html).toContain("新加坡");
   });
 
   it("LoginForm renders accessible name nopaiseh", () => {
