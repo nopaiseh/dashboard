@@ -286,8 +286,9 @@ export function broadcastSession(msg: SessionBroadcast): void {
   if (ch) {
     try {
       ch.postMessage(msg);
+      return;
     } catch {
-      /* ignore */
+      /* fallback to localStorage below */
     }
   }
   try {

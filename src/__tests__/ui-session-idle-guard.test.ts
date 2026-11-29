@@ -667,4 +667,43 @@ describe("SessionIdleGuard integration", () => {
     expect(document.body.textContent).toContain(IDLE_GOT_IT_LABEL);
     expect(dialog!.contains(document.activeElement)).toBe(true);
   });
+
+  it("clicking 立即登出 while dialog is open does not fire activity renew", async () => {
+    const now = Date.now();
+    const expiresAt = now + 90_000;
+    const calls: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method = (init?.method ?? "GET").toUpperCase();
+        calls.push(`${method} ${url}`);
+        if (url === "/api/auth/logout" && method === "POST") {
+          return jsonResponse({ ok: true });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: false,
+        }),
+      );
+    });
+    await flush();
+
+    const logoutBtn = findButtonByText(IDLE_LOGOUT_NOW_LABEL);
+    expect(logoutBtn).not.toBeNull();
+
+    await act(async () => {
+      logoutBtn!.click();
+    });
+    await flush();
+
+    expect(calls).toEqual(["POST /api/auth/logout"]);
+  });
 });

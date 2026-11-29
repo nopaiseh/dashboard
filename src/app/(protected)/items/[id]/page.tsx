@@ -27,12 +27,14 @@ export default async function ItemDetailPage({ params }: PageProps) {
   }
 
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const detail = await loadItemDetail(id);
+    const [{ siteName, counts }, detail, agents] = await Promise.all([
+      loadShellData(),
+      loadItemDetail(id),
+      loadAgents(),
+    ]);
     if (!detail) notFound();
 
     const { item, events } = detail;
-    const agents = await loadAgents();
     const agentNameById = new Map(agents.map((a) => [a.id, a.name]));
     const optionLabelByKey = new Map(
       (item.options ?? []).map((o) => [o.key, o.label]),

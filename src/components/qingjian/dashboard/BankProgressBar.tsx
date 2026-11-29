@@ -54,25 +54,73 @@ export function BankProgressBar({
     const overShare = (fill.overshootPct / total) * 100;
     return (
       <div className={`k-bankBar ${warnClass} ${className}`.trim()} {...a11y}>
-        <i
-          className={"k-bankBarF k-bankBarFull"}
-          style={{ width: `${withinShare}%` }}
-        />
-        <i className={"k-bankBarO"} style={{ width: `${overShare}%` }} />
-        <span
-          className={"k-bankBarTick"}
-          style={{ left: `${withinShare}%` }}
-        />
+        <svg
+          className={"k-bankBarSvg"}
+          viewBox="0 0 100 7"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <rect
+            x={0}
+            y={0}
+            width={100}
+            height={7}
+            rx={3.5}
+            className={"k-bankBarTrack"}
+          />
+          <rect
+            x={0}
+            y={0}
+            width={withinShare}
+            height={7}
+            rx={3.5}
+            className={"k-bankBarF k-bankBarFull"}
+          />
+          <rect
+            x={withinShare}
+            y={0}
+            width={overShare}
+            height={7}
+            rx={3.5}
+            className={"k-bankBarO"}
+          />
+          <line
+            x1={withinShare}
+            x2={withinShare}
+            y1={-2}
+            y2={9}
+            className={"k-bankBarTick"}
+          />
+        </svg>
       </div>
     );
   }
 
   return (
     <div className={`k-bankBar ${warnClass} ${className}`.trim()} {...a11y}>
-      <i
-        className={"k-bankBarF k-bankBarOnly"}
-        style={{ width: `${fill.withinPct}%` }}
-      />
+      <svg
+        className={"k-bankBarSvg"}
+        viewBox="0 0 100 7"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <rect
+          x={0}
+          y={0}
+          width={100}
+          height={7}
+          rx={3.5}
+          className={"k-bankBarTrack"}
+        />
+        <rect
+          x={0}
+          y={0}
+          width={fill.withinPct}
+          height={7}
+          rx={3.5}
+          className={"k-bankBarF k-bankBarOnly"}
+        />
+      </svg>
     </div>
   );
 }

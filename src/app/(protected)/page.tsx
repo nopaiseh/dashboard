@@ -10,8 +10,10 @@ export const instant = false;
 export default async function HomePage() {
   await connection();
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const dashboard = await loadDashboard();
+    const [{ siteName, counts }, dashboard] = await Promise.all([
+      loadShellData(),
+      loadDashboard(),
+    ]);
 
     return (
       <AppShell active="today" counts={counts} siteName={siteName}>

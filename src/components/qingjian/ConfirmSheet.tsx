@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { FingerprintIcon } from "./FingerprintIcon";
+
+const emptySubscribe = () => () => undefined;
+
+function getFocusable(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  );
+}
 
 export function ConfirmSheet({
   open,
@@ -11,6 +23,7 @@ export function ConfirmSheet({
   error,
   onConfirm,
   onCancel,
+  disablePortal = false,
 }: {
   open: boolean;
   title: string;
@@ -19,23 +32,62 @@ export function ConfirmSheet({
   error: string | null;
   onConfirm: () => void;
   onCancel: () => void;
+  disablePortal?: boolean;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const busyRef = useRef(busy);
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    busyRef.current = busy;
+    onCancelRef.current = onCancel;
+  }, [busy, onCancel]);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!open) return;
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     closeRef.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onCancel();
+      if (e.key === "Escape" && !busyRef.current) {
+        e.preventDefault();
+        onCancelRef.current();
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusables = getFocusable(dialogRef.current);
+        if (focusables.length === 0) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, busy, onCancel]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prevFocusRef.current?.focus?.();
+    };
+  }, [open]);
 
   if (!open) return null;
+  if (!disablePortal && !isClient) return null;
 
-  return (
+  const dialog = (
     <div
       className={"qj-overlay"}
       role="presentation"
@@ -44,6 +96,7 @@ export function ConfirmSheet({
       }}
     >
       <div
+        ref={dialogRef}
         className={"qj-sheet"}
         role="dialog"
         aria-modal="true"
@@ -93,4 +146,7 @@ export function ConfirmSheet({
       </div>
     </div>
   );
+
+  if (disablePortal) return dialog;
+  return createPortal(dialog, document.body);
 }

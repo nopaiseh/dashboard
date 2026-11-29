@@ -13,7 +13,6 @@ import {
   splitBankConclusionTitle,
 } from "./bankFormat";
 import type { BankViewModel } from "./bankModel";
-import { BANK_ACCOUNT_COLORS } from "./bankTheme";
 import { EmptyBlock } from "./EmptyBlock";
 
 export function BankOverview({
@@ -77,7 +76,7 @@ function NetStats({ model }: { model: BankViewModel }) {
   const net = model.net;
   if (!net) {
     return (
-      <div className={"k-bankStats"} style={{ marginTop: "0.9rem" }}>
+      <div className={"k-bankStats k-bankMt"}>
         <EmptyBlock message="暂无净额数据" />
       </div>
     );
@@ -152,7 +151,6 @@ function AccountsTable({
               </small>
             </div>
             {g.accounts.map((acc) => {
-              const color = BANK_ACCOUNT_COLORS[acc.accountKey];
               const prog = acc.progress;
               const noTarget = prog?.status === "no_target";
               const over = prog ? isBankProgressOver(prog.progress) : false;
@@ -162,8 +160,7 @@ function AccountsTable({
                   <div className={"nm"}>
                     <b>
                       <span
-                        className={"k-bankSw"}
-                        style={{ background: color }}
+                        className={`k-bankSw k-bankSw-${acc.accountKey}`}
                         aria-hidden="true"
                       />
                       {acc.name}
@@ -172,9 +169,10 @@ function AccountsTable({
                   </div>
                   <div
                     className={
-                      acc.value === null ? "v empty" : "v"
+                      acc.value === null
+                        ? "v empty k-bankValRight"
+                        : "v k-bankValRight"
                     }
-                    style={{ textAlign: "right" }}
                   >
                     {formatBankMoney(acc.value)}
                   </div>
@@ -283,7 +281,7 @@ function LiabAndTodos({
         <div className={"card"}>
           <h3>待扣负债</h3>
           {!liab || liab.length === 0 ? (
-            <p className={"mut"} style={{ margin: "0.5rem 0 0" }}>
+            <p className={"mut k-bankEmptyMut"}>
               {BANK_EMPTY}
             </p>
           ) : (
@@ -313,7 +311,7 @@ function LiabAndTodos({
         <div className={"card"}>
           <h3>待办</h3>
           {!todos || todos.length === 0 ? (
-            <p className={"mut"} style={{ margin: "0.5rem 0 0" }}>
+            <p className={"mut k-bankEmptyMut"}>
               {BANK_EMPTY}
             </p>
           ) : (

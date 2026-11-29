@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import type { ItemOption, ItemRow } from "@/lib/types";
 import { ALLOWED_DECISIONS_BY_KIND } from "@/lib/types";
 import { decisionActionsBlocked } from "@/lib/ui/decision-disabled";
@@ -38,10 +38,17 @@ export function DecisionPanel({
   const allowed = ALLOWED_DECISIONS_BY_KIND[item.kind];
   const options = (item.options ?? []) as ItemOption[];
   const [optionKey, setOptionKey] = useState(options[0]?.key ?? "");
+  const effectiveOptionKey =
+    options.length === 0
+      ? ""
+      : options.some((o) => o.key === optionKey)
+        ? optionKey
+        : (options[0]?.key ?? "");
   const [replyText, setReplyText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const handleCancelSheet = useCallback(() => setSheetOpen(false), []);
   const { blocked: decryptBlocked, reason: decryptBlockReason } =
     decisionActionsBlocked(item);
 
@@ -50,7 +57,7 @@ export function DecisionPanel({
   }
 
   const selectedLabel =
-    options.find((o) => o.key === optionKey)?.label ?? null;
+    options.find((o) => o.key === effectiveOptionKey)?.label ?? null;
 
   function runDecision(action: DecisionAction) {
     if (decryptBlocked) {
@@ -64,7 +71,7 @@ export function DecisionPanel({
           itemId: item.id,
           action,
           contentHash: item.content_hash,
-          optionKey: options.length ? optionKey || undefined : undefined,
+          optionKey: options.length ? effectiveOptionKey || undefined : undefined,
           replyText: action === "reply" ? replyText : undefined,
         });
         setSheetOpen(false);
@@ -104,7 +111,7 @@ export function DecisionPanel({
       {options.length > 0 ? (
         <div className={"qj-options"} role="radiogroup" aria-label="选项">
           {options.map((opt) => {
-            const picked = opt.key === optionKey;
+            const picked = opt.key === effectiveOptionKey;
             return (
               <label
                 key={opt.key}
@@ -224,7 +231,7 @@ export function DecisionPanel({
         busy={pending}
         error={error}
         onConfirm={() => runDecision("approve")}
-        onCancel={() => setSheetOpen(false)}
+        onCancel={handleCancelSheet}
       />
     </div>
   );

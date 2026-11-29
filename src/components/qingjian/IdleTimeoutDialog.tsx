@@ -28,6 +28,7 @@ export function IdleTimeoutDialog({
   open,
   remainingMs,
   busy = false,
+  pendingAction = null,
   /** 已达绝对上限：改用上限文案，主按钮为「知道了」仅关闭（不暗示可延长）。 */
   absoluteCap = false,
   /** 「立即登出」失败时的行内提示；成功或未尝试时为 null。 */
@@ -40,6 +41,7 @@ export function IdleTimeoutDialog({
   open: boolean;
   remainingMs: number;
   busy?: boolean;
+  pendingAction?: "renew" | "logout" | null;
   absoluteCap?: boolean;
   error?: string | null;
   onContinue: () => void;
@@ -191,7 +193,7 @@ export function IdleTimeoutDialog({
             disabled={busy}
           >
             <span className="qj-btnRow">
-              {busy
+              {pendingAction === "renew" || (busy && pendingAction === null)
                 ? "续期中…"
                 : absoluteCap
                   ? IDLE_GOT_IT_LABEL
@@ -204,7 +206,9 @@ export function IdleTimeoutDialog({
             onClick={onLogoutNow}
             disabled={busy}
           >
-            <span className="qj-btnRow">{IDLE_LOGOUT_NOW_LABEL}</span>
+            <span className="qj-btnRow">
+              {pendingAction === "logout" ? "登出中…" : IDLE_LOGOUT_NOW_LABEL}
+            </span>
           </button>
         </div>
       </div>

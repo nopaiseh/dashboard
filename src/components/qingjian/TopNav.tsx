@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { NopaisehWordmarkSimple } from "@/components/brand";
 import type { Counts } from "@/lib/read";
-import { formatHeaderDateParts } from "@/lib/ui/format";
+import {
+  formatHeaderDateParts,
+  type HeaderDateParts,
+} from "@/lib/ui/format";
 import { NAV_TABS, type NavTabId } from "@/lib/ui/labels";
-import { AccountMenu } from "./AccountMenu";
+import { AccountMenu, nextMenuIndex } from "./AccountMenu";
 import { AddDevicePanel } from "./AddDevicePanel";
 
 const PRIMARY_MOBILE = new Set(["today", "pending", "todo", "waiting"]);
@@ -31,27 +34,40 @@ export function TopNav({
   active,
   counts,
   siteName,
+  headerDate: headerDateProp,
 }: {
   active: NavTabId;
   counts: Counts | null;
   siteName: string;
+  headerDate?: HeaderDateParts;
 }) {
   const [open, setOpen] = useState(false);
   const [addDeviceOpen, setAddDeviceOpen] = useState(false);
   const [addDeviceKey, setAddDeviceKey] = useState(0);
   const menuId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const secondaryActive = !PRIMARY_MOBILE.has(active);
-  const headerDate = formatHeaderDateParts();
+  const headerDate = headerDateProp ?? formatHeaderDateParts();
 
   useEffect(() => {
+    if (!open) return;
+    const firstItem = moreMenuRef.current?.querySelector<HTMLElement>(
+      '[role="menuitem"]',
+    );
+    queueMicrotask(() => firstItem?.focus());
     function onDoc(e: MouseEvent) {
       if (!wrapRef.current?.contains(e.target as Node)) {
         setOpen(false);
       }
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        queueMicrotask(() => moreBtnRef.current?.focus());
+      }
     }
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -59,7 +75,26 @@ export function TopNav({
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [open]);
+
+  function onMoreMenuKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(
+      moreMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
+        [],
+    );
+    if (items.length === 0) return;
+    if (
+      e.key === "ArrowDown" ||
+      e.key === "ArrowUp" ||
+      e.key === "Home" ||
+      e.key === "End"
+    ) {
+      e.preventDefault();
+      const current = items.findIndex((el) => el === document.activeElement);
+      const next = nextMenuIndex(Math.max(0, current), e.key, items.length);
+      items[next]?.focus();
+    }
+  }
 
   function openAddDevice() {
     setOpen(false);
@@ -127,16 +162,24 @@ export function TopNav({
         </button>
         <div className={`${"qj-moreWrap"} ${"qj-mobileOnly"}`} ref={wrapRef}>
           <button
+            ref={moreBtnRef}
             type="button"
             className={`${"qj-moreBtn"} ${secondaryActive ? "qj-moreBtnOn" : ""}`}
+            aria-haspopup="menu"
             aria-expanded={open}
-            aria-controls={menuId}
+            aria-controls={open ? menuId : undefined}
             onClick={() => setOpen((v) => !v)}
           >
             更多
           </button>
           {open ? (
-            <div id={menuId} className={"qj-moreMenu"} role="menu">
+            <div
+              ref={moreMenuRef}
+              id={menuId}
+              className={"qj-moreMenu"}
+              role="menu"
+              onKeyDown={onMoreMenuKeyDown}
+            >
               {NAV_TABS.filter((t) => !PRIMARY_MOBILE.has(t.id)).map((tab) => {
                 const n = countFor(tab.id, counts);
                 const on = tab.id === active;

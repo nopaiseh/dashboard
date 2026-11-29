@@ -11,7 +11,10 @@ import { FingerprintIcon } from "./FingerprintIcon";
 
 function formatWhen(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("zh-CN", { hour12: false });
+    return new Date(iso).toLocaleString("zh-CN", {
+      hour12: false,
+      timeZone: "Asia/Singapore",
+    });
   } catch {
     return iso;
   }
@@ -32,6 +35,7 @@ export function AgentTokensPanel({
     : initialAgents;
 
   const [error, setError] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<string>("");
   const [issuedToken, setIssuedToken] = useState<{
     token: string;
     agentSlug: string;
@@ -46,6 +50,7 @@ export function AgentTokensPanel({
 
   function onIssue(targetAgentId: string) {
     setError(null);
+    setCopyStatus("");
     setIssuedToken(null);
     startTransition(async () => {
       try {
@@ -91,7 +96,9 @@ export function AgentTokensPanel({
   async function copyToken(token: string) {
     try {
       await navigator.clipboard.writeText(token);
+      setCopyStatus("已复制令牌");
     } catch {
+      setCopyStatus("");
       setError("复制失败，请手动选中复制");
     }
   }
@@ -128,11 +135,22 @@ export function AgentTokensPanel({
             <button
               type="button"
               className={`${"qj-btn"} ${"qj-btnGhost"}`}
-              onClick={() => setIssuedToken(null)}
+              onClick={() => {
+                setIssuedToken(null);
+                setCopyStatus("");
+              }}
             >
               <span className={"qj-btnRow"}>关闭</span>
             </button>
           </div>
+          <p className={"qj-visuallyHidden"} aria-live="polite">
+            {copyStatus}
+          </p>
+          {copyStatus ? (
+            <p className={"qj-copyStatus"} aria-hidden="true">
+              {copyStatus}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

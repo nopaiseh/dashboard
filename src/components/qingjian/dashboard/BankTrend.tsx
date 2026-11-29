@@ -5,7 +5,6 @@ import type { BankAccountKey } from "@/lib/bank-block-keys";
 import { BANK_EMPTY, formatBankMoney } from "./bankFormat";
 import type { BankTrendPoint, BankTrendSeries, BankViewModel } from "./bankModel";
 import {
-  BANK_ACCOUNT_COLORS,
   BANK_ACTUAL_STROKE,
   BANK_PROJ_STROKE,
 } from "./bankTheme";
@@ -53,6 +52,7 @@ export function BankTrend({
         <button
           type="button"
           className={filter === "all" ? "opt on" : "opt"}
+          aria-pressed={filter === "all"}
           onClick={() => setFilter("all")}
         >
           全部户口
@@ -62,6 +62,7 @@ export function BankTrend({
             key={t.accountKey}
             type="button"
             className={filter === t.accountKey ? "opt on" : "opt"}
+            aria-pressed={filter === t.accountKey}
             onClick={() => setFilter(t.accountKey)}
           >
             {t.title}
@@ -82,6 +83,7 @@ export function BankTrend({
             <button
               type="button"
               className={range === "12m" ? "opt on" : "opt"}
+              aria-pressed={range === "12m"}
               onClick={() => setRange("12m")}
             >
               近 12 个月
@@ -89,6 +91,7 @@ export function BankTrend({
             <button
               type="button"
               className={range === "all" ? "opt on" : "opt"}
+              aria-pressed={range === "all"}
               onClick={() => setRange("all")}
             >
               全部
@@ -122,24 +125,15 @@ function TrendCard({
 
   return (
     <div className={"card"}>
-      <div
-        className={"hd"}
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          marginBottom: "0.4rem",
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: "0.95rem" }}>
+      <div className={"hd k-bankTrendHd"}>
+        <h3>
           <span
-            className={"k-bankSw"}
-            style={{ background: BANK_ACCOUNT_COLORS[series.accountKey] }}
+            className={`k-bankSw k-bankSw-${series.accountKey}`}
             aria-hidden="true"
           />
           {series.title}
         </h3>
-        <span className={"mut"} style={{ fontSize: "0.72rem" }}>
+        <span className={"mut k-bankTrendUnit"}>
           月末余额 · S$
         </span>
       </div>
@@ -295,8 +289,7 @@ function TrendSvg({
             fill={BANK_ACTUAL_STROKE}
           />
           <text
-            className={"ax"}
-            style={{ fill: "#1b4332", fontWeight: 700 }}
+            className={"ax k-bankTrendLastVal"}
             x={xAt(months.indexOf(lastActual.t))}
             y={yAt(lastActual.v) - 8}
             textAnchor="middle"

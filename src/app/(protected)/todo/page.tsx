@@ -9,8 +9,10 @@ export const instant = false;
 export default async function TodoPage() {
   await connection();
   return withUiReadGuard(async () => {
-    const { siteName, counts } = await loadShellData();
-    const items = await loadItemsByKind("todo", "open");
+    const [{ siteName, counts }, items] = await Promise.all([
+      loadShellData(),
+      loadItemsByKind("todo", "open"),
+    ]);
 
     return (
       <AppShell active="todo" counts={counts} siteName={siteName}>

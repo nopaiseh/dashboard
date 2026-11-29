@@ -12,10 +12,7 @@ import {
   isBankProgressOver,
 } from "./bankFormat";
 import type { BankProgressItem, BankViewModel } from "./bankModel";
-import {
-  BANK_ALLOC_STATUS_LABELS,
-  BANK_ACCOUNT_COLORS,
-} from "./bankTheme";
+import { BANK_ALLOC_STATUS_LABELS } from "./bankTheme";
 import { EmptyBlock } from "./EmptyBlock";
 
 /** 目标页：进度列表 + 拨款计划。 */
@@ -70,7 +67,7 @@ function GoalsList({
         </h2>
         <span className={"r"}>按户口 · 含每月需存、截止与里程碑</span>
       </div>
-      <div className={"card"} style={{ padding: 0 }}>
+      <div className={"card k-bankCardFlush"}>
         {items.map((item) => (
           <GoalRow key={item.key} item={item} model={model} />
         ))}
@@ -148,7 +145,7 @@ function GoalRow({
             valueText={rangeText}
             label={`${item.title} ${rangeText}`}
           />
-          <div style={{ marginTop: "0.45rem" }}>
+          <div className={"k-bankMtXs"}>
             <BankStatusChip
               status={item.status}
               progress={item.progress}
@@ -210,7 +207,7 @@ function AllocCard({
   const alloc = model.alloc;
   if (!alloc) {
     return (
-      <div style={{ marginTop: "0.9rem" }}>
+      <div className={"k-bankMt"}>
         <EmptyBlock title="拨款计划 vs 实际" message={BANK_EMPTY} />
       </div>
     );
@@ -221,17 +218,17 @@ function AllocCard({
     (alloc.month ? `拨款月份 ${alloc.month}` : "");
 
   return (
-    <div className={"card"} style={{ marginTop: "0.9rem" }}>
+    <div className={"card k-bankMt"}>
       <h3>
         拨款计划 vs 实际
         {sampleMode ? (
-          <span className={"chip chipSample"} style={{ marginLeft: "0.5rem" }}>
+          <span className={"chip chipSample k-bankChipMl"}>
             示意数据
           </span>
         ) : null}
       </h3>
       {subtitle ? (
-        <p className={"mut"} style={{ margin: "0.25rem 0 0.7rem", fontSize: "0.8rem" }}>
+        <p className={"mut k-bankAllocSub"}>
           {subtitle}
         </p>
       ) : null}
@@ -256,16 +253,12 @@ function AllocCard({
               <div key={`${row.accountKey}-${row.label}`} className={"row"}>
                 <span className={"t"}>
                   <span
-                    className={"k-bankSw"}
-                    style={{
-                      background:
-                        BANK_ACCOUNT_COLORS[row.accountKey] ?? "#94a3b8",
-                    }}
+                    className={`k-bankSw k-bankSw-${row.accountKey}`}
                     aria-hidden="true"
                   />
                   {row.label}
                 </span>
-                <div className={"bw"} style={{ minWidth: 0 }}>
+                <div className={"bw k-bankAllocBw"}>
                   {over ? (
                     <BankProgressBar progress={(row.actual! / row.planned) * 100} />
                   ) : (
@@ -280,7 +273,7 @@ function AllocCard({
                   )}
                 </div>
                 <span className={chipCls}>{statusLabel}</span>
-                <span className={"n"} style={{ gridColumn: "1 / -1" }}>
+                <span className={"n k-bankAllocN"}>
                   计划 <b>{formatBankMoney(row.planned)}</b>
                   {" · "}
                   实际{" "}
