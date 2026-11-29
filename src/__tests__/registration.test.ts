@@ -10,7 +10,7 @@ describe("registration API rules", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   it("rejects register options without invite token", async () => {
@@ -33,7 +33,7 @@ describe("registration API rules", () => {
     vi.doMock("@/lib/webauthn", () => ({
       buildRegistrationOptions: async () => ({
         challenge: "chal",
-        rp: { name: "x", id: "desk.nopaiseh.com" },
+        rp: { name: "x", id: "nopaiseh.com" },
       }),
     }));
 
@@ -75,7 +75,7 @@ describe("registration API rules", () => {
     vi.doMock("@/lib/webauthn", () => ({
       buildRegistrationOptions: async () => ({
         challenge: "chal-invite",
-        rp: { name: "x", id: "desk.nopaiseh.com" },
+        rp: { name: "x", id: "nopaiseh.com" },
       }),
     }));
 
@@ -132,7 +132,7 @@ describe("registration API rules", () => {
     vi.doMock("@/lib/webauthn", () => ({
       buildRegistrationOptions: async () => ({
         challenge: "chal-bad",
-        rp: { name: "x", id: "desk.nopaiseh.com" },
+        rp: { name: "x", id: "nopaiseh.com" },
       }),
     }));
 

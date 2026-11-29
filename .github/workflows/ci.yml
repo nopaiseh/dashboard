@@ -60,6 +60,7 @@ jobs:
             PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$f"
           done
           PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_smoke.sql
+          PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/desk_passkey_cleanup.sql
           PGPASSWORD=dashboard ./scripts/verify-drop-goals-guard.sh
 
       - name: Lint
@@ -72,7 +73,7 @@ jobs:
         run: npm test
         env:
           SESSION_SECRET: ci-test-session-secret-at-least-32-chars
-          WEBAUTHN_ORIGIN: https://desk.nopaiseh.com
+          WEBAUTHN_ORIGINS: https://nopaiseh.com
           SUPABASE_URL: https://example.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: test-placeholder-not-a-real-key
           DATABASE_URL: postgresql://dashboard:dashboard@127.0.0.1:5432/dashboard
@@ -84,6 +85,6 @@ jobs:
           SUPABASE_URL: https://example.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: build-placeholder-not-a-real-key
           SESSION_SECRET: ci-build-session-secret-at-least-32-chars
-          WEBAUTHN_RP_ID: desk.nopaiseh.com
-          WEBAUTHN_ORIGIN: https://desk.nopaiseh.com
+          WEBAUTHN_RP_ID: nopaiseh.com
+          WEBAUTHN_ORIGINS: https://nopaiseh.com
           SITE_NAME: 玄机阁

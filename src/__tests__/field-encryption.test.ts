@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe("field encryption", () => {
   it("round-trips plaintext through AES-256-GCM envelope with AAD", () => {
-    const plain = "批准：部署 desk.nopaiseh.com";
+    const plain = "批准：部署 nopaiseh.com";
     const enc = encryptField(plain, { itemId: ITEM_A, column: "title" });
     expect(isEncryptedEnvelope(enc)).toBe(true);
     expect(enc.startsWith("v1:")).toBe(true);

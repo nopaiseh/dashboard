@@ -16,7 +16,7 @@ describe("decision API", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   it("returns 422 when item sensitive fields cannot be decrypted", async () => {
@@ -82,12 +82,12 @@ describe("decision API", () => {
     const { POST } = await import("@/app/api/items/[id]/decision/route");
     const res = await POST(
       new Request(
-        "https://desk.nopaiseh.com/api/items/22222222-2222-4222-8222-222222222222/decision",
+        "https://nopaiseh.com/api/items/22222222-2222-4222-8222-222222222222/decision",
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             action: "approve",
@@ -163,12 +163,12 @@ describe("decision API", () => {
     const { POST } = await import("@/app/api/items/[id]/decision/route");
     const res = await POST(
       new Request(
-        "https://desk.nopaiseh.com/api/items/22222222-2222-4222-8222-222222222222/decision",
+        "https://nopaiseh.com/api/items/22222222-2222-4222-8222-222222222222/decision",
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             action: "approve",

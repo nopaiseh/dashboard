@@ -62,7 +62,7 @@ describe("owner agent token APIs", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   async function mockHappyPasskey() {
@@ -125,12 +125,12 @@ describe("owner agent token APIs", () => {
     );
     const res = await POST(
       new Request(
-        `https://desk.nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
+        `https://nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             challenge_id: CHALLENGE_ID,
@@ -164,12 +164,12 @@ describe("owner agent token APIs", () => {
     );
     const res = await POST(
       new Request(
-        `https://desk.nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
+        `https://nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             challenge_id: CHALLENGE_ID,
@@ -388,12 +388,12 @@ describe("owner agent token APIs", () => {
     );
     const res = await POST(
       new Request(
-        `https://desk.nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
+        `https://nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens`,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             challenge_id: CHALLENGE_ID,
@@ -432,7 +432,7 @@ describe("owner agent token APIs", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
 
     vi.doMock("@/lib/auth-guard", () => ({
       requireSession: async () => ({ ok: true }),
@@ -578,12 +578,12 @@ describe("owner agent token APIs", () => {
     );
     const res = await POST(
       new Request(
-        `https://desk.nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens/${TOKEN_ID}/revoke`,
+        `https://nopaiseh.com/api/owner/agents/${AGENT_ID}/tokens/${TOKEN_ID}/revoke`,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "https://desk.nopaiseh.com",
+            origin: "https://nopaiseh.com",
           },
           body: JSON.stringify({
             challenge_id: CHALLENGE_ID,
