@@ -28,6 +28,8 @@
 
 缺任一 secret 时工作流会立刻失败并提示设置二者。
 
+> **CLI 说明（2.115.0）**：`supabase db dump --help` 没有「完全不经 `--db-url`」的 remote 目标选项（必须带该旗标才能走 remote）。工作流从已注入的 `SUPABASE_DB_URL` 解析出 libpq 的 `PG*` 环境变量，再以空的 `--db-url` 选定 remote，使连接串/口令不出现在进程 argv（不 echo、不写日志）。
+
 ## 手动触发
 
 1. GitHub → Actions → **Database backup**
@@ -36,7 +38,7 @@
 
 ## 下载、解密与本地验证还原
 
-在本地（或任意**非生产** scratch 库）操作。口令从本机密码管理器取，不要写进 shell 历史时可用交互式提示。
+在本地（或任意**非生产** scratch 库）操作。口令从本机密码管理器取，不要写进 shell 历史时可用交互式提示。步骤与 CI `verify-restore` 对齐。
 
 ```bash
 # 1) 解出 artifact 里的 .gpg 后解密并解包
@@ -44,12 +46,50 @@ gpg -d database-backup.tar.gz.gpg | tar -xz
 
 # 得到：roles.sql  schema.sql  data.sql
 
-# 2) 还原到 scratch 库（顺序固定：roles → schema → data）
-psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f roles.sql
-psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+# 2) 预备 scratch 角色与常用扩展（与 CI 一致）
+psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+SQL
+
+# 3) roles.sql：容忍「已存在 / 无法改动 Supabase 托管角色」类 ERROR；其它 ERROR 应失败
+set +e
+psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f roles.sql >roles_restore.log 2>&1
+roles_rc=$?
+set -e
+if [ "$roles_rc" -ne 0 ]; then
+  if grep -E '^ERROR:' roles_restore.log \
+    | grep -Eiv \
+      -e 'already exists' \
+      -e 'duplicate_object' \
+      -e 'must be owner of' \
+      -e 'must be member of role' \
+      -e 'permission denied' \
+      -e 'cannot alter' \
+      -e 'cannot drop' \
+    | grep -q .; then
+    echo "Unexpected failure while restoring roles.sql" >&2
+    grep -E '^ERROR:' roles_restore.log || true
+    exit 1
+  fi
+fi
+rm -f roles_restore.log
+
+# 4) schema.sql：过滤仅托管环境提供的扩展后再严格还原
+grep -Ev 'CREATE EXTENSION.*(supabase_vault|pg_graphql|pg_net|pg_stat_statements)' \
+  schema.sql > schema_scratch.sql
+psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f schema_scratch.sql
+
+# 5) data.sql（关掉触发器，与 Supabase 官方还原说明一致）
 psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 \
   --command 'SET session_replication_role = replica' \
   -f data.sql
+
+# 6) 用完删除明文
+rm -f roles.sql schema.sql schema_scratch.sql data.sql
 ```
 
 还原后抽查核心表即可确认备份可用（本地可看行数；CI 日志不会打印行数）。**不要**把解密后的 SQL 提交进仓库，也**不要**对生产库执行上述还原。
@@ -58,4 +98,4 @@ psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 \
 
 - 公开仓库的 artifact 任何已登录 GitHub 用户都可能下载，因此必须加密上传
 - Actions 日志可见：工作流刻意不 `cat` / 不打印 dump 或表内容
-- 明文目录在加密成功后删除；校验 job 与本地验证完也应删除明文 `.sql`
+- 明文目录在加密成功后删除；两个 job 均有 `if: always()` 清理步骤；校验 job 另有 EXIT trap；本地验证完也应删除明文 `.sql`
