@@ -30,6 +30,8 @@ export function IdleTimeoutDialog({
   busy = false,
   /** 已达绝对上限：改用上限文案，主按钮为「知道了」仅关闭（不暗示可延长）。 */
   absoluteCap = false,
+  /** 「立即登出」失败时的行内提示；成功或未尝试时为 null。 */
+  error = null,
   onContinue,
   onLogoutNow,
   /** 测试用：跳过 portal，便于 renderToStaticMarkup。 */
@@ -39,6 +41,7 @@ export function IdleTimeoutDialog({
   remainingMs: number;
   busy?: boolean;
   absoluteCap?: boolean;
+  error?: string | null;
   onContinue: () => void;
   onLogoutNow: () => void;
   disablePortal?: boolean;
@@ -49,6 +52,7 @@ export function IdleTimeoutDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const announcedSecRef = useRef<number | null>(null);
+  const wasBusyRef = useRef(false);
   const [liveText, setLiveText] = useState("");
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -58,6 +62,14 @@ export function IdleTimeoutDialog({
 
   const countdown = formatCountdown(remainingMs);
   const body = absoluteCap ? IDLE_TIMEOUT_BODY_ABSOLUTE : IDLE_TIMEOUT_BODY;
+
+  // 用 ref 读最新 busy / onContinue，避免倒计时重渲染时重绑键盘监听并抢回焦点
+  const busyRef = useRef(busy);
+  const onContinueRef = useRef(onContinue);
+  useEffect(() => {
+    busyRef.current = busy;
+    onContinueRef.current = onContinue;
+  }, [busy, onContinue]);
 
   useEffect(() => {
     if (!open) {
@@ -73,6 +85,7 @@ export function IdleTimeoutDialog({
     }
   }, [open, remainingMs, countdown]);
 
+  // 仅在对话框打开时聚焦主按钮一次；倒计时 tick / busy 变化不再抢焦点
   useEffect(() => {
     if (!open) return;
     previouslyFocused.current =
@@ -84,7 +97,7 @@ export function IdleTimeoutDialog({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (!busy) onContinue();
+        if (!busyRef.current) onContinueRef.current();
         return;
       }
       if (e.key !== "Tab" || !dialogRef.current) return;
@@ -111,14 +124,29 @@ export function IdleTimeoutDialog({
       document.removeEventListener("keydown", onKey);
       previouslyFocused.current?.focus?.();
     };
-  }, [open, busy, onContinue]);
+  }, [open]);
+
+  // busy 结束时若焦点已落到对话框外（禁用按钮导致），收回主按钮
+  useEffect(() => {
+    const wasBusy = wasBusyRef.current;
+    wasBusyRef.current = busy;
+    if (!open || !wasBusy || busy) return;
+    const active = document.activeElement;
+    const inside =
+      active instanceof Node && dialogRef.current?.contains(active);
+    if (!inside) {
+      queueMicrotask(() => continueRef.current?.focus());
+    }
+  }, [busy, open]);
 
   const onOverlayDown = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       // 点击遮罩等同继续使用（与 Esc 一致），避免误关却忘续期
-      if (e.target === e.currentTarget && !busy) onContinue();
+      if (e.target === e.currentTarget && !busyRef.current) {
+        onContinueRef.current();
+      }
     },
-    [busy, onContinue],
+    [],
   );
 
   if (!open) return null;
@@ -149,6 +177,11 @@ export function IdleTimeoutDialog({
         <p className="qj-visuallyHidden" aria-live="polite">
           {liveText}
         </p>
+        {error ? (
+          <p className="qj-banner qj-bannerError" role="alert">
+            {error}
+          </p>
+        ) : null}
         <div className="qj-actions qj-idleActions">
           <button
             ref={continueRef}
