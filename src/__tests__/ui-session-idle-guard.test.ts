@@ -535,6 +535,56 @@ describe("SessionIdleGuard integration", () => {
     expect(document.body.textContent).toContain(IDLE_LOGOUT_NOW_LABEL);
   });
 
+  it("(h2) after 「立即登出」failure message, expiry still force-redirects", async () => {
+    // 失败提示不得阻挡到期路径的 forceIdleLogout
+    const expiresAt = FIXED_NOW + 90_000;
+    let logoutCalls = 0;
+
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/auth/logout") && method === "POST") {
+          logoutCalls += 1;
+          // 第一次（按钮）失败；第二次（到期）成功
+          if (logoutCalls === 1) {
+            return new Response("server error", { status: 500 });
+          }
+          return jsonResponse({ ok: true });
+        }
+        throw new Error(`unexpected fetch ${method} ${url}`);
+      },
+    );
+
+    await act(async () => {
+      root.render(
+        createElement(SessionIdleGuard, {
+          initialSession: { expiresAt },
+          disableActivity: true,
+        }),
+      );
+    });
+    await flush();
+
+    await act(async () => {
+      findButtonByText(IDLE_LOGOUT_NOW_LABEL)!.click();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(document.body.textContent).toContain(LOGOUT_FAILED);
+    expect(assign).not.toHaveBeenCalled();
+    expect(logoutCalls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(90_000);
+    });
+    await flush();
+
+    expect(logoutCalls).toBe(2);
+    expect(assign).toHaveBeenCalledWith("/login?reason=idle");
+  });
+
   it("(i) focus stays on logout button across countdown ticks", async () => {
     const expiresAt = FIXED_NOW + 90_000;
 

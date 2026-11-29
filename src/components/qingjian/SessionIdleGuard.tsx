@@ -115,7 +115,8 @@ export function SessionIdleGuard({
 
   /**
    * 仅闲置到期路径：logout API 失败时仍跳登录页，避免 UI 卡住在已过期会话。
-   * 「立即登出」失败则留在对话框提示重试，不走此强制跳转。
+   * 「立即登出」失败只设 logoutError 留在对话框；到期定时器仍调用本函数，
+   * 不受失败提示阻挡。
    */
   const forceIdleLogout = useCallback(async () => {
     const ok = await logout({ reason: "idle" });
