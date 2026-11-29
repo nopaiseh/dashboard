@@ -8,6 +8,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export const PINNED_CATEGORY = "cpf";
 export const BANK_CATEGORY = "bank";
+export const TRAVEL_CATEGORY = "travel";
 
 export const PROJECTION_NOTE = "按现行利率计息，未计入利率调整";
 
@@ -27,6 +28,11 @@ export function isPinnedCategory(category: string): boolean {
 /** 银行看板走方案 C 组合布局（非通用 BlockRenderer）。 */
 export function isBankCategory(category: string): boolean {
   return category.trim().toLowerCase() === BANK_CATEGORY;
+}
+
+/** 旅行看板走方案 C（侧栏行程 + 顶栏九页签）。 */
+export function isTravelCategory(category: string): boolean {
+  return category.trim().toLowerCase() === TRAVEL_CATEGORY;
 }
 
 export function chartEventLabel(kind: string, fallback?: string): string {

@@ -9,6 +9,14 @@
  * - 数字入参必须是 number；非 number 视为缺数据
  */
 
+import {
+  BANK_UNITS,
+  type BankUnit,
+} from "@/lib/dashboard/bank-validation";
+
+/** 银行 `unit` 白名单：再导出后端常量，避免前端副本漂移。 */
+export { BANK_UNITS, type BankUnit };
+
 export const BANK_EMPTY = "暂无数据";
 export const BANK_NO_COMPARE = "—";
 export const BANK_NOT_STARTED = "未开始";
@@ -97,14 +105,6 @@ export function formatBankOvershootLabel(progress: unknown): string | null {
   if (n === null || n <= 100) return null;
   return `超出 ${Math.round(n - 100)}%`;
 }
-
-/**
- * 银行 `unit` 白名单：取值与拼写对齐后端 #40 `bank-validation.ts` 的
- * `BANK_UNITS` / `BankUnit`（["S$", "月"]）。
- * 本分支不改 bank-validation；#40 合并后可改为直接引用其导出。
- */
-export const BANK_UNITS = ["S$", "月"] as const;
-export type BankUnit = (typeof BANK_UNITS)[number];
 
 export function isBankUnit(unit: unknown): unit is BankUnit {
   return (
