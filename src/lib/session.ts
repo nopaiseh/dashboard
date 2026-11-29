@@ -3,11 +3,41 @@ import { getSessionSecret } from "@/lib/env";
 import type { SessionPayload } from "@/lib/types";
 
 export const SESSION_COOKIE_NAME = "xjg_session";
-export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000; // 12 hours idle
+/** 闲置超时：自 lastActivity 起 30 分钟；cookie maxAge 与 JWT exp 同步此窗口。 */
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
 /** 会话绝对上限：自首次签发（iat）起 7 天，滑动续期不延长。 */
 export const SESSION_ABSOLUTE_MAX = 7 * 24 * 60 * 60 * 1000;
 /** 会话 JWT claim；与 step-up 绑定等其它令牌区分。 */
 export const SESSION_TYP = "session";
+
+/**
+ * 是否计为「用户活动」从而允许滑动续期。
+ *
+ * 计为活动：真实页面导航、用户发起的受保护 API 请求（带有效会话到达 proxy 续期点）。
+ *
+ * 不计为活动（不续期）：
+ * - 预取：`next-router-prefetch` / `Next-Router-Prefetch`、`purpose: prefetch`、
+ *   `sec-purpose: prefetch`、`x-middleware-prefetch`
+ * - 根本不会走到续期逻辑的路径（proxy 更早放行）：`/_next/static`、`/_next/image`、
+ *   公开静态资源 / manifest / icons、公开登录与 agent API、健康检查类路径
+ */
+export function isSessionActivityRequest(headers: Headers): boolean {
+  const purpose = headers.get("purpose");
+  if (purpose !== null && purpose.toLowerCase() === "prefetch") {
+    return false;
+  }
+  const secPurpose = headers.get("sec-purpose");
+  if (secPurpose !== null && secPurpose.toLowerCase() === "prefetch") {
+    return false;
+  }
+  if (headers.has("next-router-prefetch")) {
+    return false;
+  }
+  if (headers.has("x-middleware-prefetch")) {
+    return false;
+  }
+  return true;
+}
 
 function secretKey(): Uint8Array {
   return new TextEncoder().encode(getSessionSecret());

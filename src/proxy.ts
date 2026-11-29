@@ -8,6 +8,7 @@ import {
 import {
   SESSION_COOKIE_NAME,
   SESSION_IDLE_MS,
+  isSessionActivityRequest,
   sessionCookieOptions,
   touchSessionToken,
   verifySessionToken,
@@ -18,6 +19,14 @@ const PUBLIC_PATHS = new Set([
   "/login",
   "/robots.txt",
   "/favicon.ico",
+]);
+
+/** 健康检查等后台探测：校验可走，但不滑动续期。 */
+const NON_ACTIVITY_PATHS = new Set([
+  "/health",
+  "/healthz",
+  "/api/health",
+  "/api/healthz",
 ]);
 
 /** 已移除路径：一律 404（勿重定向到 /login）。 */
@@ -155,8 +164,13 @@ export async function proxy(request: NextRequest) {
 
   const response = withSecurity(request, nextWithNonce(request, nonce), nonce);
 
-  // 滑动续期在 proxy 写 cookie（页面内 jar.set 会被 Next 拒绝）
-  if (token) {
+  // 滑动续期仅在「用户活动」请求写 cookie（预取/静态/健康检查不延长闲置窗口）。
+  // 页面内 jar.set 会被 Next 拒绝，故续期只在 proxy 完成。
+  const mayRenew =
+    Boolean(token) &&
+    isSessionActivityRequest(request.headers) &&
+    !NON_ACTIVITY_PATHS.has(pathname);
+  if (mayRenew && token) {
     try {
       const refreshed = await touchSessionToken(token);
       if (refreshed) {
