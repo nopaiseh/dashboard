@@ -23,9 +23,9 @@ CREATE OR REPLACE FUNCTION public.apply_agent_dashboard_block_patch(
   p_block_id uuid,
   p_agent_id uuid,
   p_touch_block_type boolean,
-  p_block_type text,
+  p_block_type public.dashboard_block_type,
   p_touch_sort_order boolean,
-  p_sort_order int,
+  p_sort_order integer,
   p_touch_payload boolean,
   p_payload text,
   p_touch_block_key boolean DEFAULT false,
@@ -124,16 +124,16 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.apply_agent_dashboard_block_patch(
-  uuid, uuid, boolean, text, boolean, int, boolean, text, boolean, text
+  uuid, uuid, boolean, public.dashboard_block_type, boolean, integer, boolean, text, boolean, text
 ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_agent_dashboard_block_patch(
-  uuid, uuid, boolean, text, boolean, int, boolean, text, boolean, text
+  uuid, uuid, boolean, public.dashboard_block_type, boolean, integer, boolean, text, boolean, text
 ) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.create_agent_item_atomic(
   p_id uuid,
   p_agent_id uuid,
-  p_kind text,
+  p_kind public.item_kind,
   p_title text,
   p_body text,
   p_options jsonb,
@@ -199,8 +199,8 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.create_agent_item_atomic(
-  uuid, uuid, text, text, text, jsonb, text, timestamptz, text, text, timestamptz
+  uuid, uuid, public.item_kind, text, text, jsonb, text, timestamptz, text, text, timestamptz
 ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_agent_item_atomic(
-  uuid, uuid, text, text, text, jsonb, text, timestamptz, text, text, timestamptz
+  uuid, uuid, public.item_kind, text, text, jsonb, text, timestamptz, text, text, timestamptz
 ) TO service_role;
