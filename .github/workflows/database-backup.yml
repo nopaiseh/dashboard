@@ -35,12 +35,42 @@ jobs:
           version: 2.115.0
 
       # 仓库是公开的，运行日志任何人都能看：导出内容只写入文件，不输出到日志。
+      # CLI 2.115.0：`db dump --help` 无「只靠 env、argv 不含连接信息」的目标选项；
+      # 必须带 `--db-url` 才能走 remote。做法：从已注入的 SUPABASE_DB_URL 解析出
+      # libpq 的 PG* 环境变量（python 只读 environ，不把 URL 放进任何 argv），
+      # `--db-url` 传空串以选定 remote 模式，由 pgconn 从 PG* 补全（已用 --dry-run 验证）。
       - name: Dump roles, schema and data
         run: |
+          set -euo pipefail
           mkdir backup
-          supabase db dump --db-url "${SUPABASE_DB_URL}" --role-only --file backup/roles.sql
-          supabase db dump --db-url "${SUPABASE_DB_URL}" --file backup/schema.sql
-          supabase db dump --db-url "${SUPABASE_DB_URL}" --data-only --use-copy --file backup/data.sql
+          eval "$(python3 - <<'PY'
+          import os, shlex, urllib.parse
+          raw = os.environ.get("SUPABASE_DB_URL", "")
+          u = urllib.parse.urlparse(raw)
+          if u.scheme not in ("postgres", "postgresql") or not u.hostname:
+              raise SystemExit("SUPABASE_DB_URL must be a postgres URL with a host")
+          user = urllib.parse.unquote(u.username or "")
+          password = urllib.parse.unquote(u.password or "")
+          database = urllib.parse.unquote((u.path or "/").lstrip("/") or "postgres")
+          qs = urllib.parse.parse_qs(u.query)
+          pairs = [
+              ("PGHOST", u.hostname),
+              ("PGPORT", str(u.port or 5432)),
+              ("PGUSER", user),
+              ("PGPASSWORD", password),
+              ("PGDATABASE", database),
+          ]
+          sslmode = (qs.get("sslmode") or [None])[0]
+          if sslmode:
+              pairs.append(("PGSSLMODE", sslmode))
+          for key, value in pairs:
+              print(f"export {key}={shlex.quote(value)}")
+          PY
+          )"
+          # argv 仅含空的 --db-url（选定 remote）；口令等只在 PG* 环境变量中。
+          supabase db dump --db-url "" --role-only --file backup/roles.sql
+          supabase db dump --db-url "" --file backup/schema.sql
+          supabase db dump --db-url "" --data-only --use-copy --file backup/data.sql
 
       - name: Check the dump contains core tables
         run: |
@@ -66,6 +96,11 @@ jobs:
           if-no-files-found: error
           # 每日备份：保留约一个月，避免按周 90 天在改为每日后堆积过多产物。
           retention-days: 30
+
+      # 加密成功路径已删 backup/；失败时明文可能残留，始终清理。
+      - name: Remove plaintext dump files
+        if: always()
+        run: rm -rf backup
 
   verify-restore:
     name: Verify restore into scratch Postgres
@@ -210,3 +245,10 @@ jobs:
             echo "::error::Core table restore assertion failed"
             exit 1
           fi
+
+      # trap 已覆盖本 step 成功/失败；若更早步骤失败则 trap 未安装，此处兜底。
+      - name: Remove plaintext restore files
+        if: always()
+        run: |
+          rm -rf restore
+          rm -f roles_restore.log database-backup.tar.gz.gpg
