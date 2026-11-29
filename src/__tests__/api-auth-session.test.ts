@@ -191,6 +191,7 @@ describe("GET/POST /api/auth/session", () => {
       }),
     );
     expect(getRes.status).toBe(403);
+    expect(getRes.headers.get("cache-control")).toBe("no-store");
 
     const postRes = await POST(
       new Request("https://nopaiseh.com/api/auth/session", {
@@ -201,7 +202,36 @@ describe("GET/POST /api/auth/session", () => {
     expect(postRes.status).toBe(403);
   });
 
-  it("returns 403 when Origin is missing or null", async () => {
+  it("GET allows Firefox-style same-origin without Origin via Sec-Fetch-Site", async () => {
+    const issuedAt = new Date(Date.now() - 5 * 60 * 1000);
+    const token = await createSessionToken(issuedAt);
+    mockCookies(token);
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => {},
+    }));
+
+    const { GET } = await import("@/app/api/auth/session/route");
+    const res = await GET(
+      new Request("https://nopaiseh.com/api/auth/session", {
+        method: "GET",
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(["expiresAt"]);
+    expect(body.expiresAt).toBe(
+      Math.floor(issuedAt.getTime() / 1000) * 1000 + SESSION_IDLE_MS,
+    );
+    const setCookie = res.headers.getSetCookie?.() ?? [];
+    expect(
+      setCookie.some((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`)) ||
+        Boolean(res.headers.get("set-cookie")?.includes(SESSION_COOKIE_NAME)),
+    ).toBe(false);
+  });
+
+  it("GET rejects Origin null, missing Sec-Fetch-Site, and non-same-origin Sec-Fetch-Site", async () => {
     const token = await createSessionToken();
     mockCookies(token);
     vi.doMock("@/lib/require-request", () => ({
@@ -210,14 +240,22 @@ describe("GET/POST /api/auth/session", () => {
 
     const { GET, POST } = await import("@/app/api/auth/session/route");
 
+    const forbiddenGetHeaders = [
+      new Headers(),
+      new Headers({ origin: "null" }),
+      new Headers({ "sec-fetch-site": "cross-site" }),
+      new Headers({ "sec-fetch-site": "same-site" }),
+      new Headers({ "sec-fetch-site": "none" }),
+    ];
+    for (const headers of forbiddenGetHeaders) {
+      const getRes = await GET(
+        new Request("https://nopaiseh.com/api/auth/session", { headers }),
+      );
+      expect(getRes.status).toBe(403);
+      expect(getRes.headers.get("cache-control")).toBe("no-store");
+    }
+
     for (const headers of [new Headers(), new Headers({ origin: "null" })]) {
-      expect(
-        (
-          await GET(
-            new Request("https://nopaiseh.com/api/auth/session", { headers }),
-          )
-        ).status,
-      ).toBe(403);
       expect(
         (
           await POST(
@@ -229,6 +267,34 @@ describe("GET/POST /api/auth/session", () => {
         ).status,
       ).toBe(403);
     }
+
+    // POST still requires Origin even when Sec-Fetch-Site is same-origin.
+    expect(
+      (
+        await POST(
+          new Request("https://nopaiseh.com/api/auth/session", {
+            method: "POST",
+            headers: { "sec-fetch-site": "same-origin" },
+          }),
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it("GET 401 responses include Cache-Control: no-store", async () => {
+    mockCookies(undefined);
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => {},
+    }));
+
+    const { GET } = await import("@/app/api/auth/session/route");
+    const res = await GET(
+      new Request("https://nopaiseh.com/api/auth/session", {
+        headers: { origin: ORIGIN },
+      }),
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("POST near absolute cap returns capped expiresAt and cookie maxAge/exp", async () => {
