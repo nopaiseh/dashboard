@@ -36,11 +36,14 @@ describe("login page", () => {
     }));
 
     const { default: LoginPage } = await import("@/app/login/page");
-    const element = await LoginPage();
+    const element = await LoginPage({
+      searchParams: Promise.resolve({}),
+    });
     const html = renderToStaticMarkup(element);
     expect(html).toContain('aria-label="nopaiseh"');
     expect(html).toContain("测试阁");
     expect(html).toContain("使用通行密钥登录");
+    expect(html).not.toContain("注册新通行密钥");
     expect(html).not.toContain('href="/setup"');
     expect(html).not.toContain("首次注册");
   });
@@ -56,11 +59,30 @@ describe("login page", () => {
     }));
 
     const { default: LoginPage } = await import("@/app/login/page");
-    const element = await LoginPage();
+    const element = await LoginPage({
+      searchParams: Promise.resolve({}),
+    });
     const html = renderToStaticMarkup(element);
     expect(html).toContain('aria-label="nopaiseh"');
     expect(html).toContain("nopaiseh");
     expect(html).toContain("使用通行密钥登录");
     expect(html).not.toContain("首次注册");
+  });
+
+  it("LoginPage shows register entry when invite query is present", async () => {
+    vi.doMock("next/server", () => ({
+      connection: async () => undefined,
+    }));
+    vi.doMock("@/lib/env", () => ({
+      getSiteName: () => "nopaiseh",
+    }));
+
+    const { default: LoginPage } = await import("@/app/login/page");
+    const element = await LoginPage({
+      searchParams: Promise.resolve({ invite: "fake-invite-token" }),
+    });
+    const html = renderToStaticMarkup(element);
+    expect(html).toContain("注册新通行密钥");
+    expect(html).not.toContain("fake-invite-token");
   });
 });

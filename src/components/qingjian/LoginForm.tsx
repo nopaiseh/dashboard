@@ -3,15 +3,36 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { NopaisehWordmarkFull } from "@/components/brand";
-import { LOCKOUT_MESSAGE } from "@/lib/ui/labels";
-import { loginWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
+import {
+  LOCKOUT_MESSAGE,
+  REGISTER_INVITE_ERROR,
+  REGISTER_INVITE_SUCCESS,
+} from "@/lib/ui/labels";
+import { clearInviteFromLocation } from "@/lib/ui/device-invite";
+import { loginWithPasskey, registerWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
 import { FingerprintIcon } from "./FingerprintIcon";
 
-export function LoginForm({ siteName }: { siteName: string }) {
+export function LoginForm({
+  siteName,
+  inviteToken = null,
+  initialRegisterError = null,
+}: {
+  siteName: string;
+  /** 一次性登记令牌；仅内存持有，不写入 storage。 */
+  inviteToken?: string | null;
+  /** 测试用：直接展示登记错误。 */
+  initialRegisterError?: string | null;
+}) {
   const router = useRouter();
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registerError, setRegisterError] = useState<string | null>(
+    initialRegisterError,
+  );
+  const [registerDone, setRegisterDone] = useState(false);
+  const [invite, setInvite] = useState<string | null>(inviteToken);
   const [pending, startTransition] = useTransition();
+  const [registerPending, startRegister] = useTransition();
 
   function onLogin() {
     setError(null);
@@ -34,6 +55,25 @@ export function LoginForm({ siteName }: { siteName: string }) {
     });
   }
 
+  function onRegister() {
+    if (!invite) return;
+    setRegisterError(null);
+    startRegister(async () => {
+      try {
+        await registerWithPasskey(invite);
+        setInvite(null);
+        setRegisterDone(true);
+        clearInviteFromLocation();
+      } catch (err) {
+        if (err instanceof Error && err.name === "NotAllowedError") {
+          setRegisterError("已取消通行密钥注册");
+          return;
+        }
+        setRegisterError(REGISTER_INVITE_ERROR);
+      }
+    });
+  }
+
   return (
     <div className={"qj-login"}>
       <div className={"qj-loginBox"}>
@@ -52,6 +92,7 @@ export function LoginForm({ siteName }: { siteName: string }) {
               className={"qj-passkeyBtn"}
               onClick={onLogin}
               disabled={pending}
+              aria-label="使用通行密钥登录"
             >
               <FingerprintIcon />
               {pending ? "验证中…" : "使用通行密钥登录"}
@@ -59,6 +100,32 @@ export function LoginForm({ siteName }: { siteName: string }) {
             {error ? (
               <p className={"qj-loginError"} role="alert">
                 {error}
+              </p>
+            ) : null}
+
+            {invite ? (
+              <div className={"qj-loginRegister"}>
+                <button
+                  type="button"
+                  className={"qj-registerBtn"}
+                  onClick={onRegister}
+                  disabled={registerPending}
+                  aria-label="注册新通行密钥"
+                >
+                  <FingerprintIcon />
+                  {registerPending ? "注册中…" : "注册新通行密钥"}
+                </button>
+                {registerError ? (
+                  <p className={"qj-loginError"} role="alert">
+                    {registerError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {registerDone ? (
+              <p className={"qj-loginSuccess"} role="status">
+                {REGISTER_INVITE_SUCCESS}
               </p>
             ) : null}
           </>

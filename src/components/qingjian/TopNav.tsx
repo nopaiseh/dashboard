@@ -6,6 +6,7 @@ import { NopaisehWordmarkSimple } from "@/components/brand";
 import type { Counts } from "@/lib/read";
 import { formatHeaderDateParts } from "@/lib/ui/format";
 import { NAV_TABS, type NavTabId } from "@/lib/ui/labels";
+import { AddDevicePanel } from "./AddDevicePanel";
 
 const PRIMARY_MOBILE = new Set(["today", "pending", "todo", "waiting"]);
 
@@ -38,6 +39,8 @@ export function TopNav({
   siteName: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [addDeviceOpen, setAddDeviceOpen] = useState(false);
+  const [addDeviceKey, setAddDeviceKey] = useState(0);
   const menuId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const secondaryActive = !PRIMARY_MOBILE.has(active);
@@ -59,6 +62,12 @@ export function TopNav({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  function openAddDevice() {
+    setOpen(false);
+    setAddDeviceKey((k) => k + 1);
+    setAddDeviceOpen(true);
+  }
 
   return (
     <header className={"qj-top"}>
@@ -101,6 +110,14 @@ export function TopNav({
             </Link>
           );
         })}
+        <button
+          type="button"
+          className={`${"qj-tab"} ${"qj-tabSec"} ${"qj-desktopOnly"} ${"qj-addDeviceTab"}`}
+          aria-label="添加新设备"
+          onClick={openAddDevice}
+        >
+          添加新设备
+        </button>
         <div className={`${"qj-moreWrap"} ${"qj-mobileOnly"}`} ref={wrapRef}>
           <button
             type="button"
@@ -129,10 +146,24 @@ export function TopNav({
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                role="menuitem"
+                className={"qj-moreLink"}
+                aria-label="添加新设备"
+                onClick={openAddDevice}
+              >
+                添加新设备
+              </button>
             </div>
           ) : null}
         </div>
       </nav>
+      <AddDevicePanel
+        key={addDeviceKey}
+        open={addDeviceOpen}
+        onClose={() => setAddDeviceOpen(false)}
+      />
     </header>
   );
 }

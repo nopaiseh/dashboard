@@ -59,3 +59,6 @@ export const READ_PENDING_LABEL = "待专员读取";
 export const READ_DONE_LABEL = "已读取";
 export const LOCKOUT_MESSAGE = "尝试次数过多，请 15 分钟后再试";
 export const ONE_BY_ONE_HINT = "一条一条批准";
+export const REGISTER_INVITE_ERROR = "链接无效或已过期，请重新申请";
+export const REGISTER_INVITE_SUCCESS = "注册成功，请使用通行密钥登录";
+export const ADD_DEVICE_ISSUE_ERROR = "无法生成链接，请重试";
