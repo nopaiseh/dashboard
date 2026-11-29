@@ -102,19 +102,23 @@ BEGIN
   WHERE id = p_block_id
   RETURNING * INTO v_block;
 
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'conflict: conditional update failed'
+      USING ERRCODE = 'XJ409';
+  END IF;
+
   INSERT INTO public.dashboard_block_events (
-    block_id,
-    section_id,
-    agent_id,
-    action
+    block_id, actor_type, agent_id, action
   )
   VALUES (
-    v_block.id,
-    v_block.section_id,
-    p_agent_id,
-    'update'
+    p_block_id, 'agent', p_agent_id, 'update'
   )
   RETURNING * INTO v_event;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'failed to write dashboard_block_events'
+      USING ERRCODE = 'XJ409';
+  END IF;
 
   RETURN jsonb_build_object(
     'block', to_jsonb(v_block),
