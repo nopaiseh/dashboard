@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   buildDeviceInviteUrl,
   copyTextToClipboard,
@@ -10,6 +18,8 @@ import { ADD_DEVICE_ISSUE_ERROR } from "@/lib/ui/labels";
 import { issueRegisterInviteWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
 import { FingerprintIcon } from "./FingerprintIcon";
 
+const emptySubscribe = () => () => undefined;
+
 export function AddDevicePanel({
   open,
   onClose,
@@ -17,18 +27,30 @@ export function AddDevicePanel({
   initialInviteUrl = null,
   /** 测试/预览用：直接展示错误文案。 */
   initialError = null,
+  /** 测试/预览用：假 expires_at，用于文案。 */
+  initialExpiresAt = null,
+  /** 测试用：跳过 portal，便于 renderToStaticMarkup。 */
+  disablePortal = false,
 }: {
   open: boolean;
   onClose: () => void;
   initialInviteUrl?: string | null;
   initialError?: string | null;
+  initialExpiresAt?: string | null;
+  disablePortal?: boolean;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(initialError);
   const [inviteUrl, setInviteUrl] = useState<string | null>(initialInviteUrl);
+  const [expiresAt, setExpiresAt] = useState<string | null>(initialExpiresAt);
   const [copyStatus, setCopyStatus] = useState<string>("");
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -41,6 +63,7 @@ export function AddDevicePanel({
   }, [open, pending, onClose]);
 
   if (!open) return null;
+  if (!disablePortal && !isClient) return null;
 
   function onIssue() {
     setError(null);
@@ -49,6 +72,7 @@ export function AddDevicePanel({
       try {
         const result = await issueRegisterInviteWithPasskey();
         setInviteUrl(buildDeviceInviteUrl(result.token));
+        setExpiresAt(result.expires_at ?? null);
       } catch (err) {
         if (err instanceof PasskeyError && err.status === 429) {
           setError("尝试次数过多，请稍后再试");
@@ -69,7 +93,7 @@ export function AddDevicePanel({
     setCopyStatus(result === "copied" ? "已复制链接" : "复制失败，请手动选中复制");
   }
 
-  return (
+  const dialog = (
     <div
       className={"qj-overlay"}
       role="presentation"
@@ -97,7 +121,7 @@ export function AddDevicePanel({
 
         {inviteUrl ? (
           <div className={"qj-inviteResult"} role="status">
-            <p className={"qj-what"}>{getInviteLinkHint()}</p>
+            <p className={"qj-what"}>{getInviteLinkHint(expiresAt)}</p>
             <p className={"qj-inviteLinkWrap"}>
               <code className={"qj-inviteLink"}>{inviteUrl}</code>
             </p>
@@ -156,4 +180,9 @@ export function AddDevicePanel({
       </div>
     </div>
   );
+
+  if (disablePortal) return dialog;
+
+  // Portal 到 body：顶栏有 backdrop-filter，会让 fixed 相对 header 定位而顶出视口。
+  return createPortal(dialog, document.body);
 }

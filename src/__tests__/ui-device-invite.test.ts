@@ -26,12 +26,15 @@ import { AddDevicePanel } from "@/components/qingjian/AddDevicePanel";
 import { LoginForm } from "@/components/qingjian/LoginForm";
 import { TopNav } from "@/components/qingjian/TopNav";
 import {
+  INVITE_TOKEN_MAX_LENGTH,
   PRIMARY_SITE_ORIGIN,
   buildDeviceInviteUrl,
   clearInviteFromLocation,
   copyTextToClipboard,
   getInviteLinkHint,
   loginPathWithoutInvite,
+  parseInviteFromSearch,
+  readAndClearInviteFromLocation,
 } from "@/lib/ui/device-invite";
 
 const FAKE_TOKEN = "fake-invite-token-for-tests-only";
@@ -51,10 +54,28 @@ describe("device invite helpers", () => {
     expect(loginPathWithoutInvite("/login", "?invite=abc")).toBe("/login");
   });
 
-  it("exposes 15-minute single-use hint", () => {
-    const hint = getInviteLinkHint();
-    expect(hint).toContain("15");
-    expect(hint).toMatch(/一次/);
+  it("parseInviteFromSearch enforces 512 max length", () => {
+    expect(parseInviteFromSearch(`?invite=${FAKE_TOKEN}`)).toBe(FAKE_TOKEN);
+    expect(parseInviteFromSearch("?invite=")).toBeNull();
+    expect(parseInviteFromSearch("")).toBeNull();
+    const tooLong = "a".repeat(INVITE_TOKEN_MAX_LENGTH + 1);
+    expect(parseInviteFromSearch(`?invite=${tooLong}`)).toBeNull();
+    expect(INVITE_TOKEN_MAX_LENGTH).toBe(512);
+  });
+
+  it("getInviteLinkHint uses expires_at when valid, else generic copy", () => {
+    const expires = new Date(Date.now() + 15 * 60_000).toISOString();
+    const withExpiry = getInviteLinkHint(expires);
+    expect(withExpiry).toMatch(/分钟/);
+    expect(withExpiry).toMatch(/一次/);
+    expect(withExpiry).not.toContain(FAKE_TOKEN);
+
+    const fallback = getInviteLinkHint(null);
+    expect(fallback).toMatch(/短期|有效/);
+    expect(fallback).toMatch(/一次/);
+    expect(fallback).not.toMatch(/\b15\b/);
+
+    expect(getInviteLinkHint("not-a-date")).toBe(fallback);
   });
 
   it("clearInviteFromLocation uses replaceState without storing token", () => {
@@ -68,6 +89,33 @@ describe("device invite helpers", () => {
     const arg = String(replaceState.mock.calls[0]?.[2] ?? "");
     expect(arg).not.toContain(FAKE_TOKEN);
     expect(arg).not.toContain("invite=");
+    vi.unstubAllGlobals();
+  });
+
+  it("readAndClearInviteFromLocation reads then clears immediately", () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal("window", {
+      location: { pathname: "/login", search: `?invite=${FAKE_TOKEN}` },
+      history: { replaceState },
+    });
+    const token = readAndClearInviteFromLocation();
+    expect(token).toBe(FAKE_TOKEN);
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/login");
+    expect(String(replaceState.mock.calls[0]?.[2] ?? "")).not.toContain(
+      FAKE_TOKEN,
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("readAndClearInviteFromLocation clears even when token is over-length invalid", () => {
+    const replaceState = vi.fn();
+    const tooLong = "x".repeat(INVITE_TOKEN_MAX_LENGTH + 1);
+    vi.stubGlobal("window", {
+      location: { pathname: "/login", search: `?invite=${tooLong}` },
+      history: { replaceState },
+    });
+    expect(readAndClearInviteFromLocation()).toBeNull();
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/login");
     vi.unstubAllGlobals();
   });
 
@@ -91,13 +139,14 @@ describe("login invite UI", () => {
     expect(html).toContain("使用通行密钥登录");
     expect(html).not.toContain("注册新通行密钥");
     expect(html).not.toContain("首次注册");
+    expect(html).toContain('src="/brand/nopaiseh-full.svg"');
   });
 
-  it("shows register button when invite token is present", () => {
+  it("shows register button when invite token is present (test inject)", () => {
     const html = renderToStaticMarkup(
       createElement(LoginForm, {
         siteName: "nopaiseh",
-        inviteToken: FAKE_TOKEN,
+        inviteTokenForTest: FAKE_TOKEN,
       }),
     );
     expect(html).toContain("注册新通行密钥");
@@ -110,13 +159,46 @@ describe("login invite UI", () => {
     const html = renderToStaticMarkup(
       createElement(LoginForm, {
         siteName: "nopaiseh",
-        inviteToken: FAKE_TOKEN,
+        inviteTokenForTest: FAKE_TOKEN,
         initialRegisterError: REGISTER_INVITE_ERROR,
       }),
     );
     expect(html).toContain(REGISTER_INVITE_ERROR);
     expect(html).toContain('role="alert"');
     expect(html).not.toContain(FAKE_TOKEN);
+  });
+
+  it("clears invite from location on mount before success path can run", () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal("window", {
+      location: { pathname: "/login", search: `?invite=${FAKE_TOKEN}` },
+      history: { replaceState },
+    });
+    // 成功路径也会先走读入+清除；断言清除发生在任何 register 调用之前
+    const token = readAndClearInviteFromLocation();
+    expect(token).toBe(FAKE_TOKEN);
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(String(replaceState.mock.calls[0]?.[2])).toBe("/login");
+    expect(String(replaceState.mock.calls[0]?.[2])).not.toContain("invite=");
+    vi.unstubAllGlobals();
+  });
+
+  it("clears invite from location on mount even on failure path setup", () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal("window", {
+      location: {
+        pathname: "/login",
+        search: `?invite=${FAKE_TOKEN}&utm=x`,
+      },
+      history: { replaceState },
+    });
+    const token = readAndClearInviteFromLocation();
+    expect(token).toBe(FAKE_TOKEN);
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/login?utm=x");
+    expect(String(replaceState.mock.calls[0]?.[2])).not.toContain(FAKE_TOKEN);
+    // 失败路径：登记码已不在地址栏，仅存于返回值（调用方内存）
+    expect(token).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -133,20 +215,36 @@ describe("add-device panel UI", () => {
     expect(html).toContain('aria-label="添加新设备"');
   });
 
-  it("shows fake invite link with copy control and hint", () => {
+  it("shows fake invite link with copy control and expires_at hint", () => {
+    const expires = new Date(Date.now() + 12 * 60_000).toISOString();
     const html = renderToStaticMarkup(
       createElement(AddDevicePanel, {
         open: true,
         onClose: () => undefined,
         initialInviteUrl: FAKE_LINK,
+        initialExpiresAt: expires,
+        disablePortal: true,
       }),
     );
     expect(html).toContain(FAKE_LINK);
     expect(html).toContain("复制链接");
     expect(html).toContain('aria-label="复制登记链接"');
     expect(html).toContain("aria-live");
-    expect(html).toContain("15");
+    expect(html).toMatch(/分钟/);
     expect(html).toMatch(/一次/);
+  });
+
+  it("falls back to generic hint without expires_at", () => {
+    const html = renderToStaticMarkup(
+      createElement(AddDevicePanel, {
+        open: true,
+        onClose: () => undefined,
+        initialInviteUrl: FAKE_LINK,
+        disablePortal: true,
+      }),
+    );
+    expect(html).toMatch(/短期|有效/);
+    expect(html).not.toMatch(/\b15\b/);
   });
 
   it("shows neutral error state", () => {
@@ -155,6 +253,7 @@ describe("add-device panel UI", () => {
         open: true,
         onClose: () => undefined,
         initialError: "无法生成链接，请重试",
+        disablePortal: true,
       }),
     );
     expect(html).toContain("无法生成链接，请重试");

@@ -4,11 +4,35 @@
  */
 export const PRIMARY_SITE_ORIGIN = "https://nopaiseh.com";
 
-const INVITE_HINT =
-  "此链接 15 分钟内有效，且仅可使用一次。请在新设备打开并完成登记。";
+/** 与 validation.ts registerOptionsSchema.token.max 一致。 */
+export const INVITE_TOKEN_MAX_LENGTH = 512;
 
-export function getInviteLinkHint(): string {
-  return INVITE_HINT;
+const INVITE_HINT_FALLBACK =
+  "此链接短期内有效，且仅可使用一次。请在新设备打开并完成登记。";
+
+/**
+ * 根据签发接口返回的 expires_at 生成提示；缺失/无效则回退通用文案。
+ * 不把 token 写入 storage / 日志。
+ */
+export function getInviteLinkHint(expiresAt?: string | null): string {
+  if (expiresAt) {
+    const end = Date.parse(expiresAt);
+    if (!Number.isNaN(end)) {
+      const mins = Math.max(1, Math.round((end - Date.now()) / 60_000));
+      return `此链接约 ${mins} 分钟内有效，且仅可使用一次。请在新设备打开并完成登记。`;
+    }
+  }
+  return INVITE_HINT_FALLBACK;
+}
+
+/** 从 search 解析 invite；超长（>512）视为无效。 */
+export function parseInviteFromSearch(search: string): string | null {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const params = new URLSearchParams(raw);
+  const token = params.get("invite");
+  if (!token || token.length === 0) return null;
+  if (token.length > INVITE_TOKEN_MAX_LENGTH) return null;
+  return token;
 }
 
 /** 生成主域登录页的一次性登记链接（不写入 storage、不打日志）。 */
@@ -43,6 +67,19 @@ export function clearInviteFromLocation(): void {
     window.location.search,
   );
   window.history.replaceState(null, "", next);
+}
+
+/**
+ * 页面加载时：从地址栏读入 invite（校验长度），立刻 replaceState 清掉。
+ * 成功/失败/中途离开都不留在地址栏或历史记录。
+ */
+export function readAndClearInviteFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  const token = parseInviteFromSearch(window.location.search);
+  if (window.location.search.includes("invite=")) {
+    clearInviteFromLocation();
+  }
+  return token;
 }
 
 export type CopyResult = "copied" | "failed";

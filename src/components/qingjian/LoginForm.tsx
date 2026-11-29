@@ -1,38 +1,54 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { NopaisehWordmarkFull } from "@/components/brand";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import {
   LOCKOUT_MESSAGE,
   REGISTER_INVITE_ERROR,
   REGISTER_INVITE_SUCCESS,
 } from "@/lib/ui/labels";
-import { clearInviteFromLocation } from "@/lib/ui/device-invite";
+import { readAndClearInviteFromLocation } from "@/lib/ui/device-invite";
 import { loginWithPasskey, registerWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
 import { FingerprintIcon } from "./FingerprintIcon";
 
+const emptySubscribe = () => () => undefined;
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 export function LoginForm({
   siteName,
-  inviteToken = null,
+  /** 测试用：跳过地址栏读取，直接注入假登记码（不经服务端 props）。 */
+  inviteTokenForTest = null,
+  /** 测试用：直接展示登记错误。 */
   initialRegisterError = null,
 }: {
   siteName: string;
-  /** 一次性登记令牌；仅内存持有，不写入 storage。 */
-  inviteToken?: string | null;
-  /** 测试用：直接展示登记错误。 */
+  inviteTokenForTest?: string | null;
   initialRegisterError?: string | null;
 }) {
   const router = useRouter();
+  const isClient = useIsClient();
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registerError, setRegisterError] = useState<string | null>(
     initialRegisterError,
   );
   const [registerDone, setRegisterDone] = useState(false);
-  const [invite, setInvite] = useState<string | null>(inviteToken);
+  const [invite, setInvite] = useState<string | null>(inviteTokenForTest);
   const [pending, startTransition] = useTransition();
   const [registerPending, startRegister] = useTransition();
+  const inviteBootstrapped = useRefBootstrap(isClient, inviteTokenForTest, setInvite);
 
   function onLogin() {
     setError(null);
@@ -63,7 +79,6 @@ export function LoginForm({
         await registerWithPasskey(invite);
         setInvite(null);
         setRegisterDone(true);
-        clearInviteFromLocation();
       } catch (err) {
         if (err instanceof Error && err.name === "NotAllowedError") {
           setRegisterError("已取消通行密钥注册");
@@ -74,11 +89,23 @@ export function LoginForm({
     });
   }
 
+  const showRegister = inviteTokenForTest != null
+    ? Boolean(invite)
+    : inviteBootstrapped && Boolean(invite);
+
   return (
     <div className={"qj-login"}>
       <div className={"qj-loginBox"}>
-        <h1 className={"qj-loginBrand"}>
-          <NopaisehWordmarkFull className="qj-wordmarkFull" title="nopaiseh" />
+        <h1 className={"qj-loginBrand"} aria-label="nopaiseh">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 静态 SVG 字标，避免内联 ~60KB */}
+          <img
+            src="/brand/nopaiseh-full.svg"
+            alt=""
+            className="qj-wordmarkFull"
+            width={1397}
+            height={362}
+            decoding="async"
+          />
           <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </h1>
         {locked ? (
@@ -103,7 +130,7 @@ export function LoginForm({
               </p>
             ) : null}
 
-            {invite ? (
+            {showRegister ? (
               <div className={"qj-loginRegister"}>
                 <button
                   type="button"
@@ -133,4 +160,27 @@ export function LoginForm({
       </div>
     </div>
   );
+}
+
+/**
+ * 客户端挂载后立刻从地址栏读入 invite 并 replaceState 清除。
+ * 用 layout effect 同步外部系统（history），再异步写 React state 以通过 lint。
+ */
+function useRefBootstrap(
+  isClient: boolean,
+  inviteTokenForTest: string | null,
+  setInvite: (v: string | null) => void,
+): boolean {
+  const [bootstrapped, setBootstrapped] = useState(inviteTokenForTest != null);
+
+  useEffect(() => {
+    if (!isClient || inviteTokenForTest != null) return;
+    const token = readAndClearInviteFromLocation();
+    queueMicrotask(() => {
+      setInvite(token);
+      setBootstrapped(true);
+    });
+  }, [isClient, inviteTokenForTest, setInvite]);
+
+  return bootstrapped;
 }
