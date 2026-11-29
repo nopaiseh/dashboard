@@ -113,6 +113,56 @@ describe("unauthenticated access / proxy hardening", () => {
     expect(res.status).toBe(200);
   });
 
+  it("allows PWA / brand static paths without session", async () => {
+    const { proxy } = await import("@/proxy");
+    const allowed = [
+      "/manifest.webmanifest",
+      "/icon.png",
+      "/apple-icon.png",
+      "/brand/icon-192.png",
+      "/brand/nopaiseh-full.svg",
+    ];
+    for (const pathname of allowed) {
+      const nextRequest = {
+        nextUrl: new URL(`http://localhost${pathname}`),
+        cookies: { get: () => undefined },
+        url: `http://localhost${pathname}`,
+        headers: new Headers(),
+      } as unknown as import("next/server").NextRequest;
+      const res = await proxy(nextRequest);
+      expect(res.status, pathname).toBe(200);
+    }
+  });
+
+  it("still redirects protected pages and rejects non-file brand paths", async () => {
+    const { proxy } = await import("@/proxy");
+    const protectedPage = {
+      nextUrl: new URL("http://localhost/pending"),
+      cookies: { get: () => undefined },
+      url: "http://localhost/pending",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+    const pageRes = await proxy(protectedPage);
+    expect(pageRes.status).toBe(307);
+    expect(pageRes.headers.get("location")).toBe("http://localhost/login");
+
+    for (const pathname of [
+      "/brand/secret",
+      "/brand/",
+      "/brand/nested/icon.png",
+      "/brand/readme.txt",
+    ]) {
+      const nextRequest = {
+        nextUrl: new URL(`http://localhost${pathname}`),
+        cookies: { get: () => undefined },
+        url: `http://localhost${pathname}`,
+        headers: new Headers(),
+      } as unknown as import("next/server").NextRequest;
+      const res = await proxy(nextRequest);
+      expect(res.status, pathname).toBe(307);
+    }
+  });
+
   it("allows /login and agent api without session", async () => {
     const { proxy } = await import("@/proxy");
     const loginReq = {

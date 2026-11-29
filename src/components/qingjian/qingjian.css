@@ -296,6 +296,7 @@
   width: auto;
   max-width: 80vw;
   color: #1b4332;
+  object-fit: contain;
 }
 
 @media (max-width: 640px) {
@@ -414,17 +415,6 @@
   margin: 0.35rem 0 0;
   color: var(--qj-ink-muted);
   font-size: 0.8125rem;
-}
-
-@media (min-width: 720px) {
-  .qj-overlay {
-    align-items: center;
-  }
-
-  .qj-sheet {
-    border-radius: 16px;
-    width: min(100% - 2rem, 420px);
-  }
 }
 
 .qj-setupForm {
@@ -1037,7 +1027,7 @@
   color: var(--qj-danger);
 }
 
-/* Confirm sheet */
+/* Confirm / add-device sheet（portal 到 body，避免 sticky 顶栏 backdrop-filter 困住 fixed） */
 .qj-overlay {
   position: fixed;
   inset: 0;
@@ -1046,15 +1036,35 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .qj-sheet {
   width: min(100%, 420px);
+  max-height: min(100dvh, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--qj-surface);
   border-radius: 16px 16px 0 0;
   padding: 0.65rem 1.15rem 1.25rem;
   box-shadow: 0 -8px 30px rgb(0 0 0 / 12%);
   animation: sheetIn 180ms ease-out;
+  box-sizing: border-box;
+}
+
+/* 须写在 .qj-overlay 基样式之后，否则 align-items:flex-end 会盖掉居中 */
+@media (min-width: 720px) {
+  .qj-overlay {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .qj-sheet {
+    border-radius: 16px;
+    width: min(100% - 2rem, 420px);
+    max-height: min(90dvh, 100dvh - 2rem);
+  }
 }
 
 @keyframes sheetIn {
