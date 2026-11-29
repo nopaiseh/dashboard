@@ -11,10 +11,11 @@ import { LoginForm } from "@/components/qingjian/LoginForm";
 describe("login UI (registration removed)", () => {
   it("LoginForm shows passkey CTA without setup / 首次注册 link", () => {
     const html = renderToStaticMarkup(
-      createElement(LoginForm, { siteName: "玄机阁" }),
+      createElement(LoginForm, { siteName: "nopaiseh" }),
     );
     expect(html).toContain("使用通行密钥登录");
-    expect(html).toContain("玄机阁");
+    expect(html).toContain('aria-label="nopaiseh"');
+    expect(html).toContain("qj-wordmarkFull");
     expect(html).not.toContain('href="/setup"');
     expect(html).not.toContain("首次注册");
     expect(html).not.toContain("style=");
@@ -37,6 +38,7 @@ describe("login page", () => {
     const { default: LoginPage } = await import("@/app/login/page");
     const element = await LoginPage();
     const html = renderToStaticMarkup(element);
+    expect(html).toContain('aria-label="nopaiseh"');
     expect(html).toContain("测试阁");
     expect(html).toContain("使用通行密钥登录");
     expect(html).not.toContain('href="/setup"');
@@ -56,7 +58,8 @@ describe("login page", () => {
     const { default: LoginPage } = await import("@/app/login/page");
     const element = await LoginPage();
     const html = renderToStaticMarkup(element);
-    expect(html).toContain("玄机阁");
+    expect(html).toContain('aria-label="nopaiseh"');
+    expect(html).toContain("nopaiseh");
     expect(html).toContain("使用通行密钥登录");
     expect(html).not.toContain("首次注册");
   });

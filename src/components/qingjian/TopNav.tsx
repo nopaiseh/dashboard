@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { NopaisehWordmarkSimple } from "@/components/brand";
 import type { Counts } from "@/lib/read";
-import { formatHeaderDate } from "@/lib/ui/format";
+import { formatHeaderDateParts } from "@/lib/ui/format";
 import { NAV_TABS, type NavTabId } from "@/lib/ui/labels";
 
 const PRIMARY_MOBILE = new Set(["today", "pending", "todo", "waiting"]);
@@ -40,6 +41,7 @@ export function TopNav({
   const menuId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const secondaryActive = !PRIMARY_MOBILE.has(active);
+  const headerDate = formatHeaderDateParts();
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -61,10 +63,17 @@ export function TopNav({
   return (
     <header className={"qj-top"}>
       <div className={"qj-brandRow"}>
-        <Link href="/" className={"qj-brand"}>
-          {siteName}
+        <Link href="/" className={"qj-brand"} aria-label="nopaiseh">
+          <NopaisehWordmarkSimple className="qj-wordmarkSimple" title="nopaiseh" />
+          <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </Link>
-        <div className={"qj-meta"}>{formatHeaderDate()}</div>
+        <div className={"qj-meta"} aria-label={`${headerDate.date} ${headerDate.weekday} · ${headerDate.location}`}>
+          <span className={"qj-metaDate"}>{headerDate.date}</span>
+          <span className={"qj-metaRest"}>
+            {" "}
+            {headerDate.weekday} · {headerDate.location}
+          </span>
+        </div>
       </div>
       <nav className={`${"qj-tabs"} ${"qj-desktopTabs"}`} aria-label="栏目">
         {NAV_TABS.map((tab) => {

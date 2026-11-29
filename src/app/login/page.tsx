@@ -11,11 +11,11 @@ export const instant = false;
 export default async function LoginPage() {
   await connection();
 
-  let siteName = "玄机阁";
+  let siteName = "nopaiseh";
   try {
     siteName = getSiteName();
   } catch {
-    siteName = "玄机阁";
+    siteName = "nopaiseh";
   }
 
   return <LoginForm siteName={siteName} />;
