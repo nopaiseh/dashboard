@@ -9,7 +9,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { ACCOUNT_MENU_LABEL, LOGOUT_LABEL } from "@/lib/ui/labels";
+import {
+  ACCOUNT_MENU_LABEL,
+  LOGOUT_FAILED,
+  LOGOUT_LABEL,
+} from "@/lib/ui/labels";
 import { logout } from "@/lib/ui/session-client";
 
 const emptySubscribe = () => () => undefined;
@@ -61,13 +65,16 @@ export function AccountMenu({
   initiallyOpen = false,
   /** 测试用：跳过 portal，便于 renderToStaticMarkup。 */
   disablePortal = false,
-  /** 测试用：替换 logout，避免真实跳转。 */
+  /** 测试用：替换 logout，避免真实跳转。返回 false 表示失败。 */
   onLogout = null,
+  /** 测试用：直接展示登出失败文案。 */
+  initialError = null,
 }: {
   initial?: string | null;
   initiallyOpen?: boolean;
   disablePortal?: boolean;
-  onLogout?: (() => void | Promise<void>) | null;
+  onLogout?: (() => boolean | Promise<boolean>) | null;
+  initialError?: string | null;
 }) {
   const menuId = useId();
   const triggerId = useId();
@@ -76,6 +83,7 @@ export function AccountMenu({
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [open, setOpen] = useState(initiallyOpen);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(
     null,
   );
@@ -145,15 +153,18 @@ export function AccountMenu({
   async function handleLogout() {
     if (pending) return;
     setPending(true);
+    setError(null);
     try {
-      if (onLogout) {
-        await onLogout();
-      } else {
-        await logout();
+      const ok = onLogout
+        ? await onLogout()
+        : await logout({ reason: "manual" });
+      if (!ok) {
+        setError(LOGOUT_FAILED);
+        return;
       }
+      setOpen(false);
     } finally {
       setPending(false);
-      setOpen(false);
     }
   }
 
@@ -223,6 +234,11 @@ export function AccountMenu({
       >
         {pending ? "登出中…" : LOGOUT_LABEL}
       </button>
+      {error ? (
+        <p className="qj-accountMenuError" role="status">
+          {error}
+        </p>
+      ) : null}
     </div>
   ) : null;
 

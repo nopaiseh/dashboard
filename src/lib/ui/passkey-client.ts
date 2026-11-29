@@ -6,6 +6,7 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
+import { sessionFetch } from "@/lib/ui/session-client";
 
 export class PasskeyError extends Error {
   status?: number;
@@ -26,7 +27,7 @@ async function readError(res: Response): Promise<string> {
 }
 
 export async function loginWithPasskey(): Promise<void> {
-  const optRes = await fetch("/api/auth/options", { method: "GET" });
+  const optRes = await sessionFetch("/api/auth/options", { method: "GET" });
   if (optRes.status === 429) {
     throw new PasskeyError("locked", 429);
   }
@@ -42,7 +43,7 @@ export async function loginWithPasskey(): Promise<void> {
     optionsJSON: optBody.options,
   });
 
-  const verifyRes = await fetch("/api/auth/verify", {
+  const verifyRes = await sessionFetch("/api/auth/verify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -68,7 +69,7 @@ export async function issueRegisterInviteWithPasskey(): Promise<{
   token: string;
   expires_at: string;
 }> {
-  const optRes = await fetch("/api/auth/options", { method: "GET" });
+  const optRes = await sessionFetch("/api/auth/options", { method: "GET" });
   if (optRes.status === 429) {
     throw new PasskeyError("locked", 429);
   }
@@ -84,7 +85,7 @@ export async function issueRegisterInviteWithPasskey(): Promise<{
     optionsJSON: optBody.options,
   });
 
-  const inviteRes = await fetch("/api/auth/register/invite", {
+  const inviteRes = await sessionFetch("/api/auth/register/invite", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -105,7 +106,7 @@ export async function issueRegisterInviteWithPasskey(): Promise<{
  * 新设备登记：须带 invite 一次性 token → options → startRegistration → verify。
  */
 export async function registerWithPasskey(token: string): Promise<void> {
-  const optRes = await fetch("/api/auth/register/options", {
+  const optRes = await sessionFetch("/api/auth/register/options", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token }),
@@ -122,7 +123,7 @@ export async function registerWithPasskey(token: string): Promise<void> {
     optionsJSON: optBody.options,
   });
 
-  const verifyRes = await fetch("/api/auth/register/verify", {
+  const verifyRes = await sessionFetch("/api/auth/register/verify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -137,14 +138,12 @@ export async function registerWithPasskey(token: string): Promise<void> {
 
 export type DecisionAction = "approve" | "reject" | "reply";
 
-async function requestStepUpOptions(
-  body: Record<string, unknown>,
-): Promise<{
+async function requestStepUpOptions(body: Record<string, unknown>): Promise<{
   challenge_id: string;
   options: PublicKeyCredentialRequestOptionsJSON;
   binding?: string;
 }> {
-  const optRes = await fetch("/api/auth/options", {
+  const optRes = await sessionFetch("/api/auth/options", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -184,7 +183,7 @@ export async function decideWithPasskey(input: {
   if (input.optionKey) body.option_key = input.optionKey;
   if (input.replyText !== undefined) body.reply_text = input.replyText;
 
-  const decideRes = await fetch(`/api/items/${input.itemId}/decision`, {
+  const decideRes = await sessionFetch(`/api/items/${input.itemId}/decision`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -223,7 +222,7 @@ export async function createAgentWithPasskey(input: {
     purpose: "step_up",
     action: "create_agent",
   });
-  const res = await fetch("/api/owner/agents", {
+  const res = await sessionFetch("/api/owner/agents", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -256,7 +255,7 @@ export async function issueAgentTokenWithPasskey(input: {
     action: "issue_agent_token",
     agent_id: input.agentId,
   });
-  const res = await fetch(`/api/owner/agents/${input.agentId}/tokens`, {
+  const res = await sessionFetch(`/api/owner/agents/${input.agentId}/tokens`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -288,7 +287,7 @@ export async function revokeAgentTokenWithPasskey(input: {
     agent_id: input.agentId,
     token_id: input.tokenId,
   });
-  const res = await fetch(
+  const res = await sessionFetch(
     `/api/owner/agents/${input.agentId}/tokens/${input.tokenId}/revoke`,
     {
       method: "POST",
@@ -322,7 +321,7 @@ export async function addDashboardWriterWithPasskey(input: {
     category: input.category,
     agent_id: input.agentId,
   });
-  const res = await fetch("/api/owner/dashboard/writers", {
+  const res = await sessionFetch("/api/owner/dashboard/writers", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -356,7 +355,7 @@ export async function removeDashboardWriterWithPasskey(input: {
     category: input.category,
     agent_id: input.agentId,
   });
-  const res = await fetch("/api/owner/dashboard/writers", {
+  const res = await sessionFetch("/api/owner/dashboard/writers", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

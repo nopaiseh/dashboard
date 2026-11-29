@@ -35,10 +35,13 @@ import {
   IDLE_CONTINUE_LABEL,
   IDLE_LOGIN_HINT,
   IDLE_LOGOUT_NOW_LABEL,
+  IDLE_TIMEOUT_BODY,
+  IDLE_TIMEOUT_BODY_ABSOLUTE,
   IDLE_TIMEOUT_TITLE,
+  LOGOUT_FAILED,
   LOGOUT_LABEL,
 } from "@/lib/ui/labels";
-import { computeIdlePlan } from "@/lib/ui/session-client";
+import { computeIdlePlan, didExpiresAtExtend } from "@/lib/ui/session-client";
 
 describe("AccountMenu keyboard helpers", () => {
   it("cycles with arrows and jumps with Home/End", () => {
@@ -63,7 +66,7 @@ describe("AccountMenu keyboard helpers", () => {
       createElement(AccountMenu, {
         initiallyOpen: true,
         disablePortal: true,
-        onLogout: () => undefined,
+        onLogout: async () => true,
       }),
     );
     expect(open).toContain('aria-expanded="true"');
@@ -71,6 +74,19 @@ describe("AccountMenu keyboard helpers", () => {
     expect(open).toContain('role="menuitem"');
     expect(open).toContain(LOGOUT_LABEL);
     expect(open).toContain("qj-accountMenuLogout");
+  });
+
+  it("shows logout failure status in menu", () => {
+    const html = renderToStaticMarkup(
+      createElement(AccountMenu, {
+        initiallyOpen: true,
+        disablePortal: true,
+        initialError: LOGOUT_FAILED,
+        onLogout: async () => false,
+      }),
+    );
+    expect(html).toContain(LOGOUT_FAILED);
+    expect(html).toContain('role="status"');
   });
 
   it("shows initial letter when provided", () => {
@@ -94,6 +110,7 @@ describe("IdleTimeoutDialog", () => {
       }),
     );
     expect(html).toContain(IDLE_TIMEOUT_TITLE);
+    expect(html).toContain(IDLE_TIMEOUT_BODY);
     expect(html).toContain(IDLE_CONTINUE_LABEL);
     expect(html).toContain(IDLE_LOGOUT_NOW_LABEL);
     expect(html).toContain('role="timer"');
@@ -101,6 +118,22 @@ describe("IdleTimeoutDialog", () => {
     expect(html).toContain("01:35");
     expect(html).toContain('role="dialog"');
     expect(html).toContain("aria-modal");
+  });
+
+  it("uses absolute-cap copy and does not claim renew extends login", () => {
+    const html = renderToStaticMarkup(
+      createElement(IdleTimeoutDialog, {
+        open: true,
+        remainingMs: 80_000,
+        absoluteCap: true,
+        onContinue: () => undefined,
+        onLogoutNow: () => undefined,
+        disablePortal: true,
+      }),
+    );
+    expect(html).toContain(IDLE_TIMEOUT_BODY_ABSOLUTE);
+    expect(html).not.toContain("继续使用可延长登录");
+    expect(html).toContain(IDLE_TIMEOUT_TITLE);
   });
 
   it("renders nothing when closed", () => {
@@ -117,7 +150,7 @@ describe("IdleTimeoutDialog", () => {
   });
 });
 
-describe("IdleGuard timing plan (cross-tab reset)", () => {
+describe("IdleGuard timing plan (cross-tab reset / absolute cap)", () => {
   it("recomputes warn window when expiresAt is renewed", () => {
     const now = 5_000_000;
     const warning = computeIdlePlan(now + 60_000, now);
@@ -127,6 +160,16 @@ describe("IdleGuard timing plan (cross-tab reset)", () => {
     const renewed = computeIdlePlan(now + 30 * 60_000, now);
     expect(renewed.showWarn).toBe(false);
     expect(renewed.msUntilWarn).toBeGreaterThan(0);
+  });
+
+  it("absolute-cap non-extension keeps same warn window (no false renew)", () => {
+    const now = 5_000_000;
+    const expiresAt = now + 90_000;
+    expect(didExpiresAtExtend(expiresAt, expiresAt)).toBe(false);
+    const stillWarn = computeIdlePlan(expiresAt, now);
+    expect(stillWarn.showWarn).toBe(true);
+    // 关闭提醒后：同一 expiresAt 不应再因「续期」假成功而循环；由 Guard 用 dismissedCapExpiresAt 控制
+    expect(stillWarn.remainingMs).toBe(90_000);
   });
 });
 
@@ -160,7 +203,7 @@ describe("LoginForm idle hint", () => {
     expect(html).not.toContain('role="alert"');
   });
 
-  it("hides idle hint by default", () => {
+  it("hides idle hint by default (manual logout path)", () => {
     const html = renderToStaticMarkup(
       createElement(LoginForm, {
         siteName: "nopaiseh",

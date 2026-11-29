@@ -84,9 +84,13 @@ export const ADD_DEVICE_ISSUE_ERROR = "无法生成链接，请重试";
 /** 账户菜单与闲置自动登出（前端文案） */
 export const ACCOUNT_MENU_LABEL = "账户";
 export const LOGOUT_LABEL = "登出";
+export const LOGOUT_FAILED = "登出失败，请重试";
 export const IDLE_TIMEOUT_TITLE = "即将自动登出";
 export const IDLE_TIMEOUT_BODY =
   "因长时间未操作，会话即将结束。继续使用可延长登录。";
+/** 临近 7 天绝对上限、续期不再延长 expiresAt 时使用。 */
+export const IDLE_TIMEOUT_BODY_ABSOLUTE =
+  "登录已达 7 天上限，即将登出，请重新登录";
 export const IDLE_CONTINUE_LABEL = "继续使用";
 export const IDLE_LOGOUT_NOW_LABEL = "立即登出";
 export const IDLE_LOGIN_HINT = "因 30 分钟未操作，已自动登出";

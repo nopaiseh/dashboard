@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   computeIdlePlan,
+  didExpiresAtExtend,
   getSession,
   logout,
   redirectToLogin,
@@ -32,7 +33,13 @@ export function SessionIdleGuard({
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState(initialSession != null);
+  const [absoluteCap, setAbsoluteCap] = useState(false);
+  /** 绝对上限下已关闭提醒的 expiresAt，避免循环弹窗。 */
+  const [dismissedCapExpiresAt, setDismissedCapExpiresAt] = useState<
+    number | null
+  >(null);
   const lastRenewAt = useRef(0);
+  const expiresAtRef = useRef<number | null>(initialSession?.expiresAt ?? null);
   const warnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expireTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -47,6 +54,12 @@ export function SessionIdleGuard({
   }, []);
 
   const applyExpiresAt = useCallback((next: number | null) => {
+    const prev = expiresAtRef.current;
+    if (prev != null && next != null && didExpiresAtExtend(prev, next)) {
+      setAbsoluteCap(false);
+      setDismissedCapExpiresAt(null);
+    }
+    expiresAtRef.current = next;
     setExpiresAt(next);
     if (next != null) setAvailable(true);
   }, []);
@@ -72,7 +85,8 @@ export function SessionIdleGuard({
   useEffect(() => {
     return subscribeSessionBroadcast((msg) => {
       if (msg.type === "logout") {
-        redirectToLogin("idle");
+        // 手动登出 → /login；闲置 → /login?reason=idle
+        redirectToLogin(msg.reason);
         return;
       }
       if (msg.type === "renewed") {
@@ -85,7 +99,9 @@ export function SessionIdleGuard({
   useEffect(() => {
     function onVisibility() {
       if (document.visibilityState === "visible") {
+        // 休眠唤醒：重新 GET 校准，并立刻按当前时钟重算剩余时间
         void calibrate();
+        setNow(Date.now());
       }
     }
     document.addEventListener("visibilitychange", onVisibility);
@@ -121,16 +137,22 @@ export function SessionIdleGuard({
   }, [expiresAt, available, clearTimers]);
 
   const tryRenewFromActivity = useCallback(async () => {
-    if (!available) return;
+    if (!available || absoluteCap) return;
     const t = Date.now();
     if (t - lastRenewAt.current < 60_000) return;
     lastRenewAt.current = t;
+    const prev = expiresAtRef.current;
     const session = await renewSession();
-    if (session) {
+    if (!session) return;
+    if (prev != null && !didExpiresAtExtend(prev, session.expiresAt)) {
+      setAbsoluteCap(true);
       applyExpiresAt(session.expiresAt);
       setNow(Date.now());
+      return;
     }
-  }, [available, applyExpiresAt]);
+    applyExpiresAt(session.expiresAt);
+    setNow(Date.now());
+  }, [available, absoluteCap, applyExpiresAt]);
 
   useEffect(() => {
     if (disableActivity || !available) return;
@@ -147,22 +169,37 @@ export function SessionIdleGuard({
   }, [disableActivity, available, tryRenewFromActivity]);
 
   const plan = expiresAt != null ? computeIdlePlan(expiresAt, now) : null;
-  const showWarn = Boolean(plan?.showWarn && available);
+  const dismissedForCurrent =
+    expiresAt != null && dismissedCapExpiresAt === expiresAt;
+  const showWarn = Boolean(plan?.showWarn && available && !dismissedForCurrent);
 
   const onContinue = useCallback(async () => {
     if (busy) return;
+    // 已达绝对上限：关闭提醒，不再循环弹窗 / 续期
+    if (absoluteCap) {
+      const current = expiresAtRef.current;
+      if (current != null) setDismissedCapExpiresAt(current);
+      return;
+    }
     setBusy(true);
     try {
+      const prev = expiresAtRef.current;
       const session = await renewSession();
-      if (session) {
-        lastRenewAt.current = Date.now();
+      if (!session) return;
+      lastRenewAt.current = Date.now();
+      if (prev != null && !didExpiresAtExtend(prev, session.expiresAt)) {
+        setAbsoluteCap(true);
         applyExpiresAt(session.expiresAt);
         setNow(Date.now());
+        // 先展示上限文案；用户再次点「继续使用」才关闭，避免循环续期
+        return;
       }
+      applyExpiresAt(session.expiresAt);
+      setNow(Date.now());
     } finally {
       setBusy(false);
     }
-  }, [busy, applyExpiresAt]);
+  }, [busy, absoluteCap, applyExpiresAt]);
 
   const onLogoutNow = useCallback(async () => {
     if (busy) return;
@@ -179,6 +216,7 @@ export function SessionIdleGuard({
       open={showWarn}
       remainingMs={plan?.remainingMs ?? 0}
       busy={busy}
+      absoluteCap={absoluteCap}
       onContinue={() => void onContinue()}
       onLogoutNow={() => void onLogoutNow()}
     />

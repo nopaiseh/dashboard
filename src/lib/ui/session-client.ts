@@ -10,8 +10,12 @@ export const SESSION_STORAGE_KEY = "nopaiseh-session";
 
 export type SessionInfo = { expiresAt: number };
 
+/** 登出原因：manual 不显示闲置提示；idle 显示「因 30 分钟未操作…」。 */
+export type LogoutReason = "manual" | "idle";
+
 export type SessionBroadcast =
-  { type: "renewed"; expiresAt: number } | { type: "logout" };
+  | { type: "renewed"; expiresAt: number }
+  | { type: "logout"; reason: LogoutReason };
 
 export type IdlePlan = {
   showWarn: boolean;
@@ -31,6 +35,17 @@ export function computeIdlePlan(
   const msUntilWarn = Math.max(0, expiresAt - warnMs - now);
   const showWarn = remainingMs > 0 && remainingMs <= warnMs;
   return { showWarn, remainingMs, msUntilWarn, msUntilExpire };
+}
+
+/**
+ * 续期是否真正延长了 expiresAt。
+ * 临近 7 天绝对上限时服务端可能返回相同（或更早）的截止时间。
+ */
+export function didExpiresAtExtend(
+  previousExpiresAt: number,
+  nextExpiresAt: number,
+): boolean {
+  return nextExpiresAt > previousExpiresAt;
 }
 
 /** mm:ss 倒计时文案。 */
@@ -57,14 +72,14 @@ export function shouldAnnounceCountdown(
   return false;
 }
 
-export function loginPathWithReason(reason?: "idle"): string {
+export function loginPathWithReason(reason?: LogoutReason): string {
   return reason === "idle" ? "/login?reason=idle" : "/login";
 }
 
 let redirecting = false;
 
 /** 跳转登录页；同页多次调用只跳一次。 */
-export function redirectToLogin(reason?: "idle"): void {
+export function redirectToLogin(reason?: LogoutReason): void {
   if (typeof window === "undefined") return;
   if (redirecting) return;
   const target = loginPathWithReason(reason);
@@ -80,7 +95,7 @@ export function resetRedirectGateForTest(): void {
 
 export function redirectIfUnauthorized(
   res: Response,
-  reason: "idle" = "idle",
+  reason: LogoutReason = "idle",
 ): boolean {
   if (res.status !== 401) return false;
   redirectToLogin(reason);
@@ -88,8 +103,31 @@ export function redirectIfUnauthorized(
 }
 
 /**
- * 受保护请求封装：遇 401 统一跳 `/login?reason=idle`。
- * 其余行为与 fetch 一致。
+ * 是否为本站同源 `/api/` 路径（含相对路径）。
+ * 跨域或非 /api/ 请求不按会话 401 拦截。
+ */
+export function isSameOriginApiPath(input: RequestInfo | URL): boolean {
+  try {
+    const base =
+      typeof window !== "undefined" && window.location?.href
+        ? window.location.href
+        : "http://localhost/";
+    const url =
+      typeof input === "string" || input instanceof URL
+        ? new URL(String(input), base)
+        : new URL(input.url, base);
+    if (typeof window !== "undefined" && window.location?.origin) {
+      if (url.origin !== window.location.origin) return false;
+    }
+    return url.pathname.startsWith("/api/");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 受保护请求封装：仅对同源 `/api/` 路径在 401 时跳 `/login?reason=idle`。
+ * 其余请求原样放行。
  */
 export async function sessionFetch(
   input: RequestInfo | URL,
@@ -99,7 +137,9 @@ export async function sessionFetch(
     credentials: "same-origin",
     ...init,
   });
-  redirectIfUnauthorized(res);
+  if (isSameOriginApiPath(input)) {
+    redirectIfUnauthorized(res);
+  }
   return res;
 }
 
@@ -116,14 +156,14 @@ function parseExpiresAt(body: unknown): number | null {
   return null;
 }
 
-/** 接口尚未部署（#52 未合并）时静默返回 null，不抛错、不弹窗。 */
+/** 接口尚未部署（#52 未合并）或拒绝时静默返回 null，不抛错、不弹窗。 */
 function isUnavailable(status: number): boolean {
-  return status === 404 || status === 405 || status === 501;
+  return status === 403 || status === 404 || status === 405 || status === 501;
 }
 
 /**
  * GET /api/auth/session → { expiresAt }；不续期。
- * 404/不可用 → null（优雅降级）；401 → 跳登录。
+ * 403/404/不可用 → null（优雅降级）；401 → 跳登录。
  */
 export async function getSession(): Promise<SessionInfo | null> {
   try {
@@ -170,13 +210,14 @@ export async function renewSession(): Promise<SessionInfo | null> {
 }
 
 /**
- * POST /api/auth/logout；成功后广播 logout 并跳 /login。
- * 返回是否成功清 cookie。
+ * POST /api/auth/logout；仅成功时广播并跳转。
+ * 失败时不广播、不跳转，返回 false 供 UI 提示。
  */
 export async function logout(options?: {
-  reason?: "idle";
+  reason?: LogoutReason;
   skipRedirect?: boolean;
 }): Promise<boolean> {
+  const reason: LogoutReason = options?.reason ?? "manual";
   let ok = false;
   try {
     const res = await fetch("/api/auth/logout", {
@@ -188,19 +229,29 @@ export async function logout(options?: {
   } catch {
     ok = false;
   }
-  broadcastSession({ type: "logout" });
+  if (!ok) return false;
+  broadcastSession({ type: "logout", reason });
   if (!options?.skipRedirect) {
-    redirectToLogin(options?.reason);
+    redirectToLogin(reason);
   }
-  return ok;
+  return true;
 }
 
 type BroadcastHandler = (msg: SessionBroadcast) => void;
 
-function parseBroadcast(raw: unknown): SessionBroadcast | null {
+function parseLogoutReason(raw: unknown): LogoutReason {
+  return raw === "idle" ? "idle" : "manual";
+}
+
+export function parseBroadcast(raw: unknown): SessionBroadcast | null {
   if (!raw || typeof raw !== "object") return null;
   const type = (raw as { type?: unknown }).type;
-  if (type === "logout") return { type: "logout" };
+  if (type === "logout") {
+    return {
+      type: "logout",
+      reason: parseLogoutReason((raw as { reason?: unknown }).reason),
+    };
+  }
   if (type === "renewed") {
     const expiresAt = (raw as { expiresAt?: unknown }).expiresAt;
     if (typeof expiresAt === "number" && Number.isFinite(expiresAt)) {
@@ -266,7 +317,7 @@ export function subscribeSessionBroadcast(
       const msg = parseBroadcast(JSON.parse(ev.newValue) as unknown);
       if (msg) handler(msg);
     } catch {
-      /* ignore */
+      /* 非法 JSON / 损坏数据：忽略，不崩溃 */
     }
   };
 

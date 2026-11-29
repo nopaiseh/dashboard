@@ -13,6 +13,7 @@ import {
   IDLE_CONTINUE_LABEL,
   IDLE_LOGOUT_NOW_LABEL,
   IDLE_TIMEOUT_BODY,
+  IDLE_TIMEOUT_BODY_ABSOLUTE,
   IDLE_TIMEOUT_TITLE,
 } from "@/lib/ui/labels";
 import {
@@ -26,6 +27,8 @@ export function IdleTimeoutDialog({
   open,
   remainingMs,
   busy = false,
+  /** 已达绝对上限：改用上限文案，继续使用仅关闭（不暗示可延长）。 */
+  absoluteCap = false,
   onContinue,
   onLogoutNow,
   /** 测试用：跳过 portal，便于 renderToStaticMarkup。 */
@@ -34,6 +37,7 @@ export function IdleTimeoutDialog({
   open: boolean;
   remainingMs: number;
   busy?: boolean;
+  absoluteCap?: boolean;
   onContinue: () => void;
   onLogoutNow: () => void;
   disablePortal?: boolean;
@@ -52,6 +56,7 @@ export function IdleTimeoutDialog({
   );
 
   const countdown = formatCountdown(remainingMs);
+  const body = absoluteCap ? IDLE_TIMEOUT_BODY_ABSOLUTE : IDLE_TIMEOUT_BODY;
 
   useEffect(() => {
     if (!open) {
@@ -135,7 +140,7 @@ export function IdleTimeoutDialog({
         <div className="qj-handle" aria-hidden="true" />
         <h2 id={titleId}>{IDLE_TIMEOUT_TITLE}</h2>
         <p id={descId} className="qj-what">
-          {IDLE_TIMEOUT_BODY}
+          {body}
         </p>
         <p className="qj-idleCountdown" role="timer" aria-atomic="true">
           {countdown}

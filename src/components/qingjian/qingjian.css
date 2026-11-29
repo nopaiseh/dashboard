@@ -305,6 +305,16 @@
   cursor: not-allowed;
 }
 
+.qj-accountMenuError {
+  margin: 0.15rem 0.35rem 0.35rem;
+  padding: 0.4rem 0.45rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--qj-danger) 8%, var(--qj-surface));
+  color: var(--qj-danger);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
 @keyframes qjAccountMenuIn {
   from {
     opacity: 0;
