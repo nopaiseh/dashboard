@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 describe("cookie POST origin + invite gate", () => {
   beforeEach(() => {
     vi.resetModules();
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
-    delete process.env.WEBAUTHN_ORIGINS;
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
+    delete process.env.WEBAUTHN_ORIGIN;
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
@@ -17,7 +17,7 @@ describe("cookie POST origin + invite gate", () => {
 
     const { POST } = await import("@/app/api/auth/register/invite/route");
     const res = await POST(
-      new Request("https://desk.nopaiseh.com/api/auth/register/invite", {
+      new Request("https://nopaiseh.com/api/auth/register/invite", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -45,11 +45,11 @@ describe("cookie POST origin + invite gate", () => {
 
     const { POST } = await import("@/app/api/auth/register/invite/route");
     const res = await POST(
-      new Request("https://desk.nopaiseh.com/api/auth/register/invite", {
+      new Request("https://nopaiseh.com/api/auth/register/invite", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
         },
         body: JSON.stringify({
           challenge_id: "11111111-1111-4111-8111-111111111111",

@@ -1,6 +1,6 @@
 # 姐妹 Agent API 说明
 
-域名：`https://desk.nopaiseh.com`  
+域名：`https://nopaiseh.com`  
 鉴权：所有者签发的 Bearer 令牌（`Authorization: Bearer <token>`）。  
 令牌由阁主在专员详情页「令牌」标签（`/agents/[id]?tab=tokens`）签发；**明文只出现一次**，请立刻写入自己的保密环境变量。
 
@@ -44,7 +44,7 @@ Authorization: Bearer xjg_at_…
 ## POST `/api/agent/items` — 新建
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/items' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -64,7 +64,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
 待办：
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/items' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -78,7 +78,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
 待回音：
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/items' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"kind":"waiting","title":"等财务回函","body":"已催一次"}'
@@ -94,7 +94,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items' \
 **不可**同时传内容字段与 `status: "withdrawn"`（`400`）。
 
 ```bash
-curl -sS -X PATCH 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID' \
+curl -sS -X PATCH 'https://nopaiseh.com/api/agent/items/ITEM_UUID' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"title":"更新后的标题","body":"补充说明"}'
@@ -103,13 +103,13 @@ curl -sS -X PATCH 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID' \
 标完成 / 撤回：
 
 ```bash
-curl -sS -X PATCH 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID' \
+curl -sS -X PATCH 'https://nopaiseh.com/api/agent/items/ITEM_UUID' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"status":"done"}'
 
 # open 的 approval 只能 withdrawn
-curl -sS -X PATCH 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID' \
+curl -sS -X PATCH 'https://nopaiseh.com/api/agent/items/ITEM_UUID' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"status":"withdrawn"}'
@@ -122,11 +122,11 @@ curl -sS -X PATCH 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID' \
 ## GET `/api/agent/inbox` — 拉取已决定事项
 
 ```bash
-curl -sS 'https://desk.nopaiseh.com/api/agent/inbox' \
+curl -sS 'https://nopaiseh.com/api/agent/inbox' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN"
 
 # 增量
-curl -sS 'https://desk.nopaiseh.com/api/agent/inbox?since=2026-11-01T00:00:00.000Z' \
+curl -sS 'https://nopaiseh.com/api/agent/inbox?since=2026-11-01T00:00:00.000Z' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN"
 ```
 
@@ -139,7 +139,7 @@ curl -sS 'https://desk.nopaiseh.com/api/agent/inbox?since=2026-11-01T00:00:00.00
 阁主决定后，姐妹确认已读（写入 `result_read_at`）：
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID/result-read' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/items/ITEM_UUID/result-read' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN"
 ```
 
@@ -195,7 +195,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/items/ITEM_UUID/result-rea
 FAKE 示例（upsert overview；勿用真实订票数据）：
 
 ```bash
-curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/travel_overview' \
+curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/travel_overview' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -218,7 +218,7 @@ curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_
 运输腿 FAKE（仅 `ref_tail`）：
 
 ```bash
-curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/travel_transport' \
+curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/travel_transport' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -294,7 +294,7 @@ zod 校验失败时返回：
 ### POST `/api/agent/dashboard/sections` — 新建分区
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/dashboard/sections' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/dashboard/sections' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"category":"cpf","sort_order":0}'
@@ -314,7 +314,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/dashboard/sections' \
 可选字段 `payload.block_key`：须属于该分区 category 的白名单（见上）。未知值、分区不匹配或非字符串 → `400`（`invalid payload`）。同一 `section_id` 下每个 `block_key` 至多属于一个区块；POST 重复，或 PATCH 改到已被占用的 key → `409`（`conflict`，不回显 payload）。PATCH 保留本块自己的 key 允许。**改 payload 时要把 `block_key` 一起带上，否则原 key 会丢失**（整份 payload 替换，未写的字段不会保留）。
 
 ```bash
-curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/dashboard/blocks' \
+curl -sS -X POST 'https://nopaiseh.com/api/agent/dashboard/blocks' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -328,7 +328,7 @@ curl -sS -X POST 'https://desk.nopaiseh.com/api/agent/dashboard/blocks' \
 银行 progress 块示例（FAKE；`milestones` 可为空数组；`kind: "savings"` 时须带 `monthly_needed`）：
 
 ```bash
-curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/bank_prog_emergency' \
+curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/bank_prog_emergency' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -364,7 +364,7 @@ curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_
 存在则整份替换 `payload`（及 `block_type` / `sort_order`），不存在则创建。路径上的 `block_key` 必须属于该分区白名单；`payload.block_key` 若出现须与路径一致（可省略，由服务端注入）。鉴权（看板写入人）、校验、限流与 POST/PATCH 相同。成功：新建 `201`，替换 `200`。
 
 ```bash
-curl -sS -X PUT 'https://desk.nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/bank_acc_hsbc' \
+curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/bank_acc_hsbc' \
   -H 'Authorization: Bearer '"$SISTER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{

@@ -6,7 +6,7 @@ describe("auth verify fail-closed lockout response", () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
     process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
-    process.env.WEBAUTHN_ORIGIN = "https://desk.nopaiseh.com";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
   it("returns 429 when recordLoginFailure reports locked", async () => {
@@ -34,7 +34,7 @@ describe("auth verify fail-closed lockout response", () => {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
         },
         body: JSON.stringify({
           challenge_id: "11111111-1111-4111-8111-111111111111",
@@ -72,7 +72,7 @@ describe("auth verify fail-closed lockout response", () => {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
         },
         body: JSON.stringify({
           challenge_id: "11111111-1111-4111-8111-111111111111",

@@ -130,8 +130,8 @@ describe("owner dashboard writers API", () => {
 
     const { GET } = await import("@/app/api/owner/dashboard/writers/route");
     const res = await GET(
-      new Request("https://desk.nopaiseh.com/api/owner/dashboard/writers", {
-        headers: { origin: "https://desk.nopaiseh.com" },
+      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
+        headers: { origin: "https://nopaiseh.com" },
       }),
     );
     expect(res.status).toBe(401);
@@ -201,11 +201,11 @@ describe("owner dashboard writers API", () => {
 
     const { POST } = await import("@/app/api/owner/dashboard/writers/route");
     const res = await POST(
-      new Request("https://desk.nopaiseh.com/api/owner/dashboard/writers", {
+      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
         },
         body: JSON.stringify({
           challenge_id: CHALLENGE_ID,
@@ -274,11 +274,11 @@ describe("owner dashboard writers API", () => {
 
     const { DELETE } = await import("@/app/api/owner/dashboard/writers/route");
     const res = await DELETE(
-      new Request("https://desk.nopaiseh.com/api/owner/dashboard/writers", {
+      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
         method: "DELETE",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
         },
         body: JSON.stringify({
           challenge_id: CHALLENGE_ID,
@@ -312,11 +312,11 @@ describe("owner dashboard writers API", () => {
 
     const { POST } = await import("@/app/api/owner/dashboard/writers/route");
     const res = await POST(
-      new Request("https://desk.nopaiseh.com/api/owner/dashboard/writers", {
+      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "https://desk.nopaiseh.com",
+          origin: "https://nopaiseh.com",
           authorization: "Bearer xjg_at_fake",
         },
         body: JSON.stringify({

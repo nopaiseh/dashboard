@@ -10,7 +10,6 @@ import {
   type AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import {
-  getWebAuthnExpectedRpIDs,
   getWebAuthnRpID,
   getWebAuthnRpName,
   getWebAuthnOrigins,
@@ -35,24 +34,12 @@ export function rpConfig() {
     rpID: getWebAuthnRpID(),
     rpName: getWebAuthnRpName(),
     origins: getWebAuthnOrigins(),
-    expectedRPIDs: getWebAuthnExpectedRpIDs(),
   };
 }
 
-/**
- * 登录 / step-up 断言选项。
- * `rpID` 须为按 request host 从允许列表选出的值（见 `selectAuthenticationRpId`）。
- */
-export async function buildLoginOptions(
-  credentials: StoredCredential[],
-  rpID: string,
-) {
-  const allowed = getWebAuthnExpectedRpIDs();
-  if (!allowed.includes(rpID)) {
-    throw new Error(
-      `rpID "${rpID}" is not in the WebAuthn RP ID allow-list`,
-    );
-  }
+/** 登录 / step-up 断言选项；始终使用唯一 RP ID。 */
+export async function buildLoginOptions(credentials: StoredCredential[]) {
+  const { rpID } = rpConfig();
   return generateAuthenticationOptions({
     rpID,
     allowCredentials: credentials.map((c) => ({
@@ -63,11 +50,7 @@ export async function buildLoginOptions(
   });
 }
 
-/**
- * 新登记始终使用主 RP ID（新 passkey 仅绑定 primary）。
- * 遗留 desk rpID 仍在配置时，desk Host 的认证选项选用 desk rpID，
- * 因此 primary 绑定的 passkey 只能在主域（nopaiseh.com）登录，不能在 desk 登录。
- */
+/** 新登记使用唯一 RP ID。 */
 export async function buildRegistrationOptions(
   existing: StoredCredential[],
 ) {
@@ -95,14 +78,14 @@ export async function verifyLoginAssertion(
   expectedChallenge: string,
   credential: StoredCredential,
 ): Promise<VerifiedAuthenticationResponse> {
-  const { expectedRPIDs, origins } = rpConfig();
+  const { rpID, origins } = rpConfig();
   return verifyAuthenticationResponse({
     response: response as Parameters<
       typeof verifyAuthenticationResponse
     >[0]["response"],
     expectedChallenge,
     expectedOrigin: origins,
-    expectedRPID: expectedRPIDs,
+    expectedRPID: rpID,
     credential: {
       id: credential.credential_id,
       publicKey: Buffer.from(credential.public_key, "base64url"),
@@ -113,10 +96,7 @@ export async function verifyLoginAssertion(
   });
 }
 
-/**
- * 登记校验：expectedRPID 仅主 RP ID（拒绝遗留 rpID 的 attestation）；
- * expectedOrigin 仍为完整允许列表（可从 desk Origin 登记主域 passkey）。
- */
+/** 登记校验：expectedRPID 为唯一 RP ID；expectedOrigin 为 WEBAUTHN_ORIGINS。 */
 export async function verifyRegistrationAttestation(
   response: unknown,
   expectedChallenge: string,
