@@ -21,7 +21,7 @@ npm test
 npm run build
 ```
 
-架构说明见 [docs/architecture.md](docs/architecture.md)。数据库迁移在 `supabase/migrations/`；种子在 `supabase/seed.sql`。
+架构说明见 [docs/architecture.md](docs/architecture.md)。数据库迁移在 `supabase/migrations/`；种子在 `supabase/seed.sql`。加密每日备份见 [docs/backup.md](docs/backup.md)。
 
 ### 破坏性迁移（emptiness guard）
 

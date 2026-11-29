@@ -1,0 +1,212 @@
+name: Database backup
+
+on:
+  schedule:
+    # 每天 02:00（新加坡时间）。
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  backup:
+    name: Encrypted Supabase dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+
+    steps:
+      - name: Require backup secrets
+        run: |
+          if [ -z "${SUPABASE_DB_URL}" ] || [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "::error::Set the SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets."
+            exit 1
+          fi
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.115.0
+
+      # 仓库是公开的，运行日志任何人都能看：导出内容只写入文件，不输出到日志。
+      - name: Dump roles, schema and data
+        run: |
+          mkdir backup
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --role-only --file backup/roles.sql
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --file backup/schema.sql
+          supabase db dump --db-url "${SUPABASE_DB_URL}" --data-only --use-copy --file backup/data.sql
+
+      - name: Check the dump contains core tables
+        run: |
+          # 静默校验：仅用退出码，不把 dump 内容打到日志。
+          # 表名后跟非标识符字符，避免 items 误匹配 item_events。
+          for table in webauthn_credentials items dashboard_blocks; do
+            grep -Eq "CREATE TABLE.*\"?public\"?\.\"?${table}\"?([^a-zA-Z0-9_]|$)" backup/schema.sql
+            grep -Eq "COPY \"?public\"?\.\"?${table}\"?([^a-zA-Z0-9_]|$)" backup/data.sql
+          done
+
+      # 公开仓库的构建产物可以被任何登录 GitHub 的人下载，所以上传前必须加密。
+      - name: Encrypt the dump
+        run: |
+          tar -czf - -C backup . | gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --output database-backup.tar.gz.gpg 3<<<"${BACKUP_PASSPHRASE}"
+          rm -rf backup
+
+      - name: Upload the encrypted dump
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-backup-${{ github.run_id }}
+          path: database-backup.tar.gz.gpg
+          if-no-files-found: error
+          # 每日备份：保留约一个月，避免按周 90 天在改为每日后堆积过多产物。
+          retention-days: 30
+
+  verify-restore:
+    name: Verify restore into scratch Postgres
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 同 run 下载 artifact 需要 actions: read；其余权限仍为空。
+    permissions:
+      actions: read
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      SCRATCH_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    # 生产引擎为 Postgres 17；用官方镜像作一次性 scratch。
+    # 不用 supabase/postgres：体积大且本校验只关心 public 核心表；
+    # 平台扩展（如 supabase_vault）在还原前过滤，见下方注释。
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Require backup passphrase
+        run: |
+          if [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "::error::Set the BACKUP_PASSPHRASE repository secret."
+            exit 1
+          fi
+
+      - name: Install psql client
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql-client
+
+      - name: Download encrypted backup
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: database-backup-${{ github.run_id }}
+          path: .
+
+      - name: Decrypt, restore, assert core tables, wipe plaintext
+        run: |
+          set -euo pipefail
+          cleanup() {
+            rm -rf restore
+            rm -f database-backup.tar.gz.gpg roles_restore.log
+          }
+          trap cleanup EXIT
+
+          mkdir restore
+          # 口令经 fd 3；解密流直接进 tar，不落明文 .gpg 旁的中间文件以外的明文 tar。
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt database-backup.tar.gz.gpg 3<<<"${BACKUP_PASSPHRASE}" \
+            | tar -xz -C restore
+
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            pg_isready -h 127.0.0.1 -p 5432 -U postgres && break
+            sleep 2
+          done
+
+          # 与 CI 一致：先备好 schema 里 REVOKE/GRANT 会引用的角色。
+          psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+          SQL
+
+          # roles.sql：部分语句会因「角色已存在 / 无法创建或改动 Supabase 托管角色」失败。
+          # 这些噪声与业务数据无关；仅当出现其它 ERROR 时失败。不打印 SQL 正文。
+          set +e
+          psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f restore/roles.sql >roles_restore.log 2>&1
+          roles_rc=$?
+          set -e
+          if [ "$roles_rc" -ne 0 ]; then
+            if grep -E '^ERROR:' roles_restore.log \
+              | grep -Eiv \
+                -e 'already exists' \
+                -e 'duplicate_object' \
+                -e 'must be owner of' \
+                -e 'must be member of role' \
+                -e 'permission denied' \
+                -e 'cannot alter' \
+                -e 'cannot drop' \
+              | grep -q .; then
+              echo "::error::Unexpected failure while restoring roles.sql"
+              # 只回显 ERROR 行（角色名），不含表数据。
+              grep -E '^ERROR:' roles_restore.log \
+                | grep -Eiv \
+                  -e 'already exists' \
+                  -e 'duplicate_object' \
+                  -e 'must be owner of' \
+                  -e 'must be member of role' \
+                  -e 'permission denied' \
+                  -e 'cannot alter' \
+                  -e 'cannot drop' || true
+              exit 1
+            fi
+            echo "roles: tolerated known Supabase-managed role noise"
+          else
+            echo "roles: pass"
+          fi
+          rm -f roles_restore.log
+
+          # schema.sql 可能含仅托管环境提供的扩展（如 supabase_vault）。
+          # 应用 public 核心表不依赖它们；过滤 CREATE EXTENSION 行后再严格还原。
+          # 过滤结果只写文件，绝不 cat。
+          grep -Ev 'CREATE EXTENSION.*(supabase_vault|pg_graphql|pg_net|pg_stat_statements)' \
+            restore/schema.sql > restore/schema_scratch.sql
+
+          psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -f restore/schema_scratch.sql
+          echo "schema: pass"
+
+          # 数据导入时关掉触发器，避免二次副作用（与 Supabase 官方还原说明一致）。
+          psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            --command 'SET session_replication_role = replica' \
+            -f restore/data.sql
+          echo "data: pass"
+
+          # 只打印 pass/fail；不输出行数或任何行内容。
+          failed=0
+          for table in webauthn_credentials items dashboard_blocks; do
+            count="$(psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 -tAc \
+              "SELECT count(*)::text FROM public.${table}")"
+            if [ -n "${count}" ] && [ "${count}" -gt 0 ]; then
+              echo "${table}: pass"
+            else
+              echo "${table}: fail"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::Core table restore assertion failed"
+            exit 1
+          fi
