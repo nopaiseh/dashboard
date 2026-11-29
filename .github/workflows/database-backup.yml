@@ -169,12 +169,21 @@ jobs:
           done
 
           # 与 CI 一致：先备好 schema 里 REVOKE/GRANT 会引用的角色。
+          # 另备空 publication：托管 dump 常含 ALTER PUBLICATION supabase_realtime ADD TABLE，
+          # 但 CREATE PUBLICATION 只在 Supabase 平台侧存在，vanilla postgres 需 stub。
+          # 审计（migrations + 失败 run 日志）：本库 schema 不引用 auth/storage/graphql/vault
+          # 函数或 schema，也不依赖 pgsodium / event triggers；角色与常用扩展已覆盖。
           psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
           DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
           DO $$ BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
           CREATE EXTENSION IF NOT EXISTS pgcrypto;
           CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+          DO $$ BEGIN
+            CREATE PUBLICATION supabase_realtime;
+          EXCEPTION
+            WHEN duplicate_object THEN NULL;
+          END $$;
           SQL
 
           # roles.sql：部分语句会因「角色已存在 / 无法创建或改动 Supabase 托管角色」失败。

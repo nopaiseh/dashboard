@@ -16,6 +16,7 @@
 
 - **roles.sql**：部分语句会因「角色已存在 / 无法创建或改动 Supabase 托管角色」失败；与业务数据无关，仅在出现其它 `ERROR` 时判失败。
 - **schema.sql**：过滤仅托管环境提供的扩展（如 `supabase_vault`）；应用 `public` 核心表不依赖它们。schema / data 本身使用 `ON_ERROR_STOP=1`。
+- **预创建 stub**：scratch 库会幂等创建 `anon` / `authenticated` / `service_role`、`pgcrypto` / `uuid-ossp`，以及空的 `supabase_realtime` publication（托管 dump 常含 `ALTER PUBLICATION ... ADD TABLE`，但 `CREATE PUBLICATION` 不在 dump 里）。
 
 ## 需要配置的仓库 Secrets
 
@@ -46,13 +47,18 @@ gpg -d database-backup.tar.gz.gpg | tar -xz
 
 # 得到：roles.sql  schema.sql  data.sql
 
-# 2) 预备 scratch 角色与常用扩展（与 CI 一致）
+# 2) 预备 scratch 角色、常用扩展，以及托管 dump 会引用的空 publication（与 CI 一致）
 psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+DO $$ BEGIN
+  CREATE PUBLICATION supabase_realtime;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 SQL
 
 # 3) roles.sql：容忍「已存在 / 无法改动 Supabase 托管角色」类 ERROR；其它 ERROR 应失败
