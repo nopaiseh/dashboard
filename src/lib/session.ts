@@ -20,6 +20,7 @@ export const SESSION_TYP = "session";
  *   `sec-purpose: prefetch`、`x-middleware-prefetch`
  * - 根本不会走到续期逻辑的路径（proxy 更早放行）：`/_next/static`、`/_next/image`、
  *   公开静态资源 / manifest / icons、公开登录与 agent API、健康检查类路径
+ * - `GET/POST /api/auth/session`：proxy 不自动续期；仅 POST 在路由内显式续期
  */
 export function isSessionActivityRequest(headers: Headers): boolean {
   const purpose = headers.get("purpose");
@@ -126,6 +127,16 @@ export async function touchSessionToken(
     return null;
   }
   return createSessionToken(now, session.iat);
+}
+
+/**
+ * 会话失效时刻（ms epoch）：闲置截止与绝对上限取较早者。
+ * 供 `/api/auth/session` 返回 `expiresAt`；不含任何会话内容或标识。
+ */
+export function sessionExpiresAtMs(session: SessionPayload): number {
+  const idleDeadline = session.lastActivity * 1000 + SESSION_IDLE_MS;
+  const absoluteDeadline = session.iat * 1000 + SESSION_ABSOLUTE_MAX;
+  return Math.min(idleDeadline, absoluteDeadline);
 }
 
 export function sessionCookieOptions(maxAgeSeconds: number) {

@@ -21,12 +21,17 @@ const PUBLIC_PATHS = new Set([
   "/favicon.ico",
 ]);
 
-/** 健康检查等后台探测：校验可走，但不滑动续期。 */
+/**
+ * 校验可走，但不由 proxy 滑动续期：
+ * - 健康检查等后台探测
+ * - `/api/auth/session`：GET 只读 expiresAt；POST 在路由内显式续期
+ */
 const NON_ACTIVITY_PATHS = new Set([
   "/health",
   "/healthz",
   "/api/health",
   "/api/healthz",
+  "/api/auth/session",
 ]);
 
 /** 已移除路径：一律 404（勿重定向到 /login）。 */

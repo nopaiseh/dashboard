@@ -385,6 +385,24 @@ describe("unauthenticated access / proxy hardening", () => {
     expect(hasSessionSetCookie(res)).toBe(false);
   });
 
+  it("does not renew session via proxy for /api/auth/session", async () => {
+    const token = await createSessionToken();
+    const { proxy } = await import("@/proxy");
+    const nextRequest = {
+      nextUrl: new URL("http://localhost/api/auth/session"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/api/auth/session",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+
+    const res = await proxy(nextRequest);
+    expect(res.status).toBe(200);
+    expect(hasSessionSetCookie(res)).toBe(false);
+  });
+
   it("returns 401 for idle-expired API session and redirects idle-expired pages", async () => {
     const issuedAt = new Date(Date.now() - 31 * 60 * 1000);
     const token = await createSessionToken(issuedAt);
