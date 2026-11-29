@@ -6,14 +6,12 @@ import { NopaisehWordmarkSimple } from "@/components/brand";
 import type { Counts } from "@/lib/read";
 import { formatHeaderDateParts } from "@/lib/ui/format";
 import { NAV_TABS, type NavTabId } from "@/lib/ui/labels";
+import { AccountMenu } from "./AccountMenu";
 import { AddDevicePanel } from "./AddDevicePanel";
 
 const PRIMARY_MOBILE = new Set(["today", "pending", "todo", "waiting"]);
 
-function countFor(
-  id: NavTabId,
-  counts: Counts | null,
-): number | null {
+function countFor(id: NavTabId, counts: Counts | null): number | null {
   if (!counts) return null;
   switch (id) {
     case "pending":
@@ -73,15 +71,24 @@ export function TopNav({
     <header className={"qj-top"}>
       <div className={"qj-brandRow"}>
         <Link href="/" className={"qj-brand"} aria-label="nopaiseh">
-          <NopaisehWordmarkSimple className="qj-wordmarkSimple" title="nopaiseh" />
+          <NopaisehWordmarkSimple
+            className="qj-wordmarkSimple"
+            title="nopaiseh"
+          />
           <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </Link>
-        <div className={"qj-meta"} aria-label={`${headerDate.date} ${headerDate.weekday} · ${headerDate.location}`}>
-          <span className={"qj-metaDate"}>{headerDate.date}</span>
-          <span className={"qj-metaRest"}>
-            {" "}
-            {headerDate.weekday} · {headerDate.location}
-          </span>
+        <div className={"qj-brandTrailing"}>
+          <div
+            className={"qj-meta"}
+            aria-label={`${headerDate.date} ${headerDate.weekday} · ${headerDate.location}`}
+          >
+            <span className={"qj-metaDate"}>{headerDate.date}</span>
+            <span className={"qj-metaRest"}>
+              {" "}
+              {headerDate.weekday} · {headerDate.location}
+            </span>
+          </div>
+          <AccountMenu />
         </div>
       </div>
       <nav className={`${"qj-tabs"} ${"qj-desktopTabs"}`} aria-label="栏目">
