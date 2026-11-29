@@ -9,7 +9,7 @@ import {
 import { assertSameOrigin } from "@/lib/origin";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_IDLE_MS,
+  sessionTtlSeconds,
   createSessionToken,
   sessionCookieOptions,
 } from "@/lib/session";
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   response.cookies.set(
     SESSION_COOKIE_NAME,
     token,
-    sessionCookieOptions(Math.floor(SESSION_IDLE_MS / 1000)),
+    sessionCookieOptions(sessionTtlSeconds(Math.floor(Date.now() / 1000))),
   );
   return response;
 }

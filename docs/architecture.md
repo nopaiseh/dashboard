@@ -32,9 +32,10 @@
 
 1. **首次登记已关闭**：`/setup`、`/setup/confirm`、`/api/auth/setup/*` 一律 **404**。无魔法链接、无 setup-grant、应用层不再走 `bootstrap` 模式。
 2. **新设备（已登录 invite）**：已登录 + 现场 passkey → `POST /api/auth/register/invite` 签发短时一次性令牌；新设备持令牌调用 `POST /api/auth/register/options`（`one_time`）→ WebAuthn 登记 → `verify`。`pubKeyCredParams` **仅** ES256 (`-7`) 与 RS256 (`-257`)，禁止 ML-DSA-44 (`-48`)。`residentKey` 仍为 `required`。目前**无 UI** 暴露 invite；API 保留不变。
-3. **登录**：会话 cookie 闲置 12h，绝对上限 7 天（`iat` 首次签发，滑动续期不改）；锁定逻辑集中 `evaluateLoginLockout`（只按 IP 锁 15 分钟；凭据与全站失败只告警——options 未登录可拿到凭据 ID，按凭据锁会被换 IP 锁死主人）。认证与登记均使用**唯一** `WEBAUTHN_RP_ID`（默认 `nopaiseh.com`）；`expectedOrigin` 为 `WEBAUTHN_ORIGINS` 列表（默认仅 `https://nopaiseh.com`）。不再按 Host 选取 rpID，亦无遗留 desk rpID。
-4. **决定 / 所有者操作 step-up**：须带 `content_hash` 或动作绑定；挑战抢占；前端只见通用错误。step-up 选项与登录共用同一 rpID。
-5. **丢失全部 passkey**：无自助恢复。须在 Supabase 侧人工介入（例如 SQL 写入 invite one-time token 或新凭据）后再登录。
+3. **登录**：会话 cookie **闲置 30 分钟**（`SESSION_IDLE_MS`；cookie `maxAge` 与 JWT `exp` 为 `min(闲置窗口, 距 7 天绝对上限剩余)`），绝对上限 7 天（`iat` 首次签发，滑动续期不改 `iat`）。无服务端会话表：登出只清 cookie，已复制的 JWT 在闲置到期前仍可通过校验。锁定逻辑集中 `evaluateLoginLockout`（只按 IP 锁 15 分钟；凭据与全站失败只告警——options 未登录可拿到凭据 ID，按凭据锁会被换 IP 锁死主人）。认证与登记均使用**唯一** `WEBAUTHN_RP_ID`（默认 `nopaiseh.com`）；`expectedOrigin` 为 `WEBAUTHN_ORIGINS` 列表（默认仅 `https://nopaiseh.com`）。不再按 Host 选取 rpID，亦无遗留 desk rpID。
+4. **会话探测 / 续期（闲置警告 UI）**：同域 + 登录态。`GET /api/auth/session` 只返回 `{ expiresAt }`（闲置截止与 7 天绝对上限取较早者，ms epoch），**不续期**。`POST /api/auth/session` 计为用户活动、滑动续期并写 cookie，同样只返回新的 `{ expiresAt }`。未登录 → 401；跨域 Origin → 403。响应不含会话内容、`sub`/`iat`/`lastActivity` 或其它标识。登出仍用 `POST /api/auth/logout`。
+5. **决定 / 所有者操作 step-up**：须带 `content_hash` 或动作绑定；挑战抢占；前端只见通用错误。step-up 选项与登录共用同一 rpID。
+6. **丢失全部 passkey**：无自助恢复。须在 Supabase 侧人工介入（例如 SQL 写入 invite one-time token 或新凭据）后再登录。
 
 ### Passkey 域名（仅 nopaiseh.com）
 
@@ -58,6 +59,12 @@
 
 `GET /api/items`、`/api/dashboard`、`/api/summaries`（需登录）。决定无批量接口。
 
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/auth/session` | 同域登录态；只读 `{ expiresAt }`；不续期 |
+| POST | `/api/auth/session` | 同域登录态；滑动续期并返回新 `{ expiresAt }` |
+| POST | `/api/auth/logout` | 同域；清除会话 cookie |
+
 ### Dashboard 加密字段
 
 | 明文 | 密文（`dashboard_blocks.payload` JSON） |
@@ -70,7 +77,7 @@ AAD：`dashboard_blocks:{id}:payload:v{N}`（与 items 共用密钥环；按信�
 
 ## 防护
 
-- `src/proxy.ts`：`SESSION_SECRET` 缺失或短于 32 字节一律拒绝；静态资源白名单；未登录 → `/login` 或 401；**会话滑动续期在此写 cookie**（页面内不可 `cookies().set`）。
+- `src/proxy.ts`：`SESSION_SECRET` 缺失或短于 32 字节一律拒绝；静态资源白名单；未登录页面 → `/login`、API → 401；若请求带过期/无效 `xjg_session` 则在 401/重定向上**清除该 cookie**。**会话滑动续期在此写 cookie**（页面内不可 `cookies().set`）。**用户活动**才续期：真实导航与用户发起的受保护 API。**不续期**：带 `next-router-prefetch` / `purpose: prefetch`（及 `sec-purpose` / `x-middleware-prefetch`）的预取、`/_next/static`·image、公开静态/manifest/icons、公开登录与 agent API、健康检查路径、以及 `/api/auth/session`（GET 只读；POST 在路由内显式续期）。`auth-guard` 只验不续期。
 - CSP：proxy 每请求生成 nonce，`script-src 'self' 'nonce-…' 'strict-dynamic'`（生产无 unsafe-inline/unsafe-eval），经 `x-nonce` 交给 Next。受保护页 / `not-found` / 登录等**全动态**（先 `connection()`/`cookies()` 再判密钥），避免无密钥构建固化跳转；页面不用 `style={{}}`。
 - `(protected)/layout` 再验会话（只校验，不续期）。
 - Cookie 写操作校验 Origin；登录/注册 options 库内限流；登录失败计数经 `record_login_failure_atomic` 原子 upsert（读锁定状态或 RPC 失败则 fail closed；`locked` 时 verify 返回 429）。

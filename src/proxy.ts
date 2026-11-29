@@ -7,17 +7,38 @@ import {
 } from "@/lib/security-headers";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_IDLE_MS,
+  isSessionActivityRequest,
   sessionCookieOptions,
+  sessionTtlSeconds,
   touchSessionToken,
   verifySessionToken,
 } from "@/lib/session";
 import { isSessionSecretConfigured } from "@/lib/env";
 
+function clearSessionCookie(res: NextResponse): void {
+  res.cookies.set(SESSION_COOKIE_NAME, "", {
+    ...sessionCookieOptions(0),
+    maxAge: 0,
+  });
+}
+
 const PUBLIC_PATHS = new Set([
   "/login",
   "/robots.txt",
   "/favicon.ico",
+]);
+
+/**
+ * 校验可走，但不由 proxy 滑动续期：
+ * - 健康检查等后台探测
+ * - `/api/auth/session`：GET 只读 expiresAt；POST 在路由内显式续期
+ */
+const NON_ACTIVITY_PATHS = new Set([
+  "/health",
+  "/healthz",
+  "/api/health",
+  "/api/healthz",
+  "/api/auth/session",
 ]);
 
 /** 已移除路径：一律 404（勿重定向到 /login）。 */
@@ -139,32 +160,36 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!authed) {
-    if (pathname.startsWith("/api/")) {
-      return withSecurity(
-        request,
-        NextResponse.json({ error: "unauthorized" }, { status: 401 }),
-        nonce,
-      );
+    const unauthorized = pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "unauthorized" }, { status: 401 })
+      : NextResponse.redirect(new URL("/login", request.url));
+    // 过期/无效会话：清掉 cookie，避免浏览器一直带着死 token
+    if (token) {
+      clearSessionCookie(unauthorized);
     }
-    return withSecurity(
-      request,
-      NextResponse.redirect(new URL("/login", request.url)),
-      nonce,
-    );
+    return withSecurity(request, unauthorized, nonce);
   }
 
   const response = withSecurity(request, nextWithNonce(request, nonce), nonce);
 
-  // 滑动续期在 proxy 写 cookie（页面内 jar.set 会被 Next 拒绝）
-  if (token) {
+  // 滑动续期仅在「用户活动」请求写 cookie（预取/静态/健康检查不延长闲置窗口）。
+  // 页面内 jar.set 会被 Next 拒绝，故续期只在 proxy 完成。
+  const mayRenew =
+    Boolean(token) &&
+    isSessionActivityRequest(request.headers) &&
+    !NON_ACTIVITY_PATHS.has(pathname);
+  if (mayRenew && token) {
     try {
       const refreshed = await touchSessionToken(token);
       if (refreshed) {
-        response.cookies.set(
-          SESSION_COOKIE_NAME,
-          refreshed,
-          sessionCookieOptions(Math.floor(SESSION_IDLE_MS / 1000)),
-        );
+        const session = await verifySessionToken(refreshed);
+        if (session) {
+          response.cookies.set(
+            SESSION_COOKIE_NAME,
+            refreshed,
+            sessionCookieOptions(sessionTtlSeconds(session.iat)),
+          );
+        }
       }
     } catch {
       // 续期失败不影响放行；下次请求再试

@@ -750,10 +750,13 @@ describe("agent-token step-up binding", () => {
     } as unknown as import("next/server").NextRequest);
 
     expect(res.status).toBe(401);
-    // 未通过会话校验 → 不会 touch/续期写成新会话 cookie
+    // 未通过会话校验 → 不续期；清除无效 cookie（Max-Age=0），而非签发新会话
     const setCookie = res.headers.getSetCookie?.() ?? [];
-    expect(
-      setCookie.some((c: string) => c.startsWith(`${SESSION_COOKIE_NAME}=`)),
-    ).toBe(false);
+    const cookieLine =
+      setCookie.find((c: string) => c.startsWith(`${SESSION_COOKIE_NAME}=`)) ??
+      "";
+    expect(cookieLine).toContain(`${SESSION_COOKIE_NAME}=`);
+    expect(cookieLine.toLowerCase()).toMatch(/max-age=0/);
+    expect(cookieLine.includes(binding)).toBe(false);
   });
 });

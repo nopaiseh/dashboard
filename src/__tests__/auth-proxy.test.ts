@@ -311,6 +311,145 @@ describe("unauthenticated access / proxy hardening", () => {
     ).toBe(true);
   });
 
+  function hasSessionSetCookie(res: {
+    headers: {
+      getSetCookie?: () => string[];
+      get: (name: string) => string | null;
+    };
+  }): boolean {
+    const setCookie = res.headers.getSetCookie?.() ?? [];
+    return (
+      setCookie.some((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`)) ||
+      Boolean(res.headers.get("set-cookie")?.includes(SESSION_COOKIE_NAME))
+    );
+  }
+
+  it("renews session cookie on normal authenticated request", async () => {
+    const token = await createSessionToken();
+    const { proxy } = await import("@/proxy");
+    const nextRequest = {
+      nextUrl: new URL("http://localhost/pending"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/pending",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+
+    const res = await proxy(nextRequest);
+    expect(res.status).toBe(200);
+    expect(hasSessionSetCookie(res)).toBe(true);
+  });
+
+  it("does not renew session on prefetch requests", async () => {
+    const token = await createSessionToken();
+    const { proxy } = await import("@/proxy");
+
+    for (const headers of [
+      new Headers({ "next-router-prefetch": "1" }),
+      new Headers({ purpose: "prefetch" }),
+      new Headers({ "sec-purpose": "prefetch" }),
+    ]) {
+      const nextRequest = {
+        nextUrl: new URL("http://localhost/pending"),
+        cookies: {
+          get: (name: string) =>
+            name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+        },
+        url: "http://localhost/pending",
+        headers,
+      } as unknown as import("next/server").NextRequest;
+
+      const res = await proxy(nextRequest);
+      expect(res.status).toBe(200);
+      expect(hasSessionSetCookie(res)).toBe(false);
+    }
+  });
+
+  it("does not renew session on health-check paths", async () => {
+    const token = await createSessionToken();
+    const { proxy } = await import("@/proxy");
+    const nextRequest = {
+      nextUrl: new URL("http://localhost/api/health"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/api/health",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+
+    const res = await proxy(nextRequest);
+    expect(res.status).toBe(200);
+    expect(hasSessionSetCookie(res)).toBe(false);
+  });
+
+  it("does not renew session via proxy for /api/auth/session", async () => {
+    const token = await createSessionToken();
+    const { proxy } = await import("@/proxy");
+    const nextRequest = {
+      nextUrl: new URL("http://localhost/api/auth/session"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/api/auth/session",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+
+    const res = await proxy(nextRequest);
+    expect(res.status).toBe(200);
+    expect(hasSessionSetCookie(res)).toBe(false);
+  });
+
+  it("returns 401 for idle-expired API session and redirects idle-expired pages", async () => {
+    const issuedAt = new Date(Date.now() - 31 * 60 * 1000);
+    const token = await createSessionToken(issuedAt);
+    const { proxy } = await import("@/proxy");
+
+    const apiReq = {
+      nextUrl: new URL("http://localhost/api/dashboard"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/api/dashboard",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+    const apiRes = await proxy(apiReq);
+    expect(apiRes.status).toBe(401);
+    expect(hasSessionSetCookie(apiRes)).toBe(true);
+    const apiCookie =
+      (apiRes.headers.getSetCookie?.() ?? []).find((c) =>
+        c.startsWith(`${SESSION_COOKIE_NAME}=`),
+      ) ??
+      apiRes.headers.get("set-cookie") ??
+      "";
+    expect(apiCookie.toLowerCase()).toMatch(/max-age=0/);
+
+    const pageReq = {
+      nextUrl: new URL("http://localhost/pending"),
+      cookies: {
+        get: (name: string) =>
+          name === SESSION_COOKIE_NAME ? { value: token } : undefined,
+      },
+      url: "http://localhost/pending",
+      headers: new Headers(),
+    } as unknown as import("next/server").NextRequest;
+    const pageRes = await proxy(pageReq);
+    expect(pageRes.status).toBe(307);
+    expect(pageRes.headers.get("location")).toBe("http://localhost/login");
+    expect(hasSessionSetCookie(pageRes)).toBe(true);
+    const pageCookie =
+      (pageRes.headers.getSetCookie?.() ?? []).find((c) =>
+        c.startsWith(`${SESSION_COOKIE_NAME}=`),
+      ) ??
+      pageRes.headers.get("set-cookie") ??
+      "";
+    expect(pageCookie.toLowerCase()).toMatch(/max-age=0/);
+  });
+
   it("rejects session past absolute max (7d)", async () => {
     const issuedAt = new Date("2020-01-01T00:00:00.000Z");
     // 滑动续期后 lastActivity/exp 仍新，但 iat 已超绝对上限
