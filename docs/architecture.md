@@ -33,7 +33,7 @@
 1. **首次登记已关闭**：`/setup`、`/setup/confirm`、`/api/auth/setup/*` 一律 **404**。无魔法链接、无 setup-grant、应用层不再走 `bootstrap` 模式。
 2. **新设备（已登录 invite）**：已登录 + 现场 passkey → `POST /api/auth/register/invite` 签发短时一次性令牌；新设备持令牌调用 `POST /api/auth/register/options`（`one_time`）→ WebAuthn 登记 → `verify`。`pubKeyCredParams` **仅** ES256 (`-7`) 与 RS256 (`-257`)，禁止 ML-DSA-44 (`-48`)。`residentKey` 仍为 `required`。目前**无 UI** 暴露 invite；API 保留不变。
 3. **登录**：会话 cookie **闲置 30 分钟**（`SESSION_IDLE_MS`；cookie `maxAge` 与 JWT `exp` 为 `min(闲置窗口, 距 7 天绝对上限剩余)`），绝对上限 7 天（`iat` 首次签发，滑动续期不改 `iat`）。无服务端会话表：登出只清 cookie，已复制的 JWT 在闲置到期前仍可通过校验。锁定逻辑集中 `evaluateLoginLockout`（只按 IP 锁 15 分钟；凭据与全站失败只告警——options 未登录可拿到凭据 ID，按凭据锁会被换 IP 锁死主人）。认证与登记均使用**唯一** `WEBAUTHN_RP_ID`（默认 `nopaiseh.com`）；`expectedOrigin` 为 `WEBAUTHN_ORIGINS` 列表（默认仅 `https://nopaiseh.com`）。不再按 Host 选取 rpID，亦无遗留 desk rpID。
-4. **会话探测 / 续期（闲置警告 UI）**：同域 + 登录态。`GET /api/auth/session` 只返回 `{ expiresAt }`（闲置截止与 7 天绝对上限取较早者，ms epoch），**不续期**。`POST /api/auth/session` 计为用户活动、滑动续期并写 cookie，同样只返回新的 `{ expiresAt }`。未登录 → 401；跨域 Origin → 403。响应不含会话内容、`sub`/`iat`/`lastActivity` 或其它标识。登出仍用 `POST /api/auth/logout`。
+4. **会话探测 / 续期（闲置警告 UI）**：同域 + 登录态。`GET /api/auth/session` 只返回 `{ expiresAt }`（闲置截止与 7 天绝对上限取较早者，ms epoch），**不续期**；同域 Origin 或（无 Origin 且 `Sec-Fetch-Site: same-origin`，如 Firefox 同源 GET）放行；跨域 / `Origin: null` / 无同域 Sec-Fetch-Site → 403；响应一律 `Cache-Control: no-store`。`POST /api/auth/session` 计为用户活动、滑动续期并写 cookie，同样只返回新的 `{ expiresAt }`（仍要求严格同域 Origin）。未登录 → 401。响应不含会话内容、`sub`/`iat`/`lastActivity` 或其它标识。登出仍用 `POST /api/auth/logout`。
 5. **决定 / 所有者操作 step-up**：须带 `content_hash` 或动作绑定；挑战抢占；前端只见通用错误。step-up 选项与登录共用同一 rpID。
 6. **丢失全部 passkey**：无自助恢复。须在 Supabase 侧人工介入（例如 SQL 写入 invite one-time token 或新凭据）后再登录。
 
@@ -61,7 +61,7 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/auth/session` | 同域登录态；只读 `{ expiresAt }`；不续期 |
+| GET | `/api/auth/session` | 同域登录态（Origin 或 Sec-Fetch-Site: same-origin）；只读 `{ expiresAt }`；不续期；no-store |
 | POST | `/api/auth/session` | 同域登录态；滑动续期并返回新 `{ expiresAt }` |
 | POST | `/api/auth/logout` | 同域；清除会话 cookie |
 
