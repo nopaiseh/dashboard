@@ -70,7 +70,7 @@ jobs:
           # argv 仅含空的 --db-url（选定 remote）；口令等只在 PG* 环境变量中。
           supabase db dump --db-url "" --role-only --file backup/roles.sql
           supabase db dump --db-url "" --file backup/schema.sql
-          supabase db dump --db-url "" --data-only --use-copy --file backup/data.sql
+          supabase db dump --db-url "" --data-only --use-copy --schema public --file backup/data.sql
 
       - name: Check the dump contains core tables
         run: |
@@ -169,8 +169,9 @@ jobs:
           done
 
           # 与 CI 一致：先备好 schema 里 REVOKE/GRANT 会引用的角色。
-          # 另备空 publication：托管 dump 常含 ALTER PUBLICATION supabase_realtime ADD TABLE，
-          # 但 CREATE PUBLICATION 只在 Supabase 平台侧存在，vanilla postgres 需 stub。
+          # 另备空 publication：托管 schema dump 会去掉 CREATE PUBLICATION supabase_realtime，
+          # 但仍保留 ALTER PUBLICATION "supabase_realtime" OWNER TO ... 与 ADD TABLE ...；
+          # vanilla postgres 需 stub，否则二者都会失败。
           # 审计（migrations + 失败 run 日志）：本库 schema 不引用 auth/storage/graphql/vault
           # 函数或 schema，也不依赖 pgsodium / event triggers；角色与常用扩展已覆盖。
           psql "$SCRATCH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
