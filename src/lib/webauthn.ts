@@ -63,7 +63,11 @@ export async function buildLoginOptions(
   });
 }
 
-/** 新登记始终使用主 RP ID（新 passkey 绑定 primary，可在子域与主域使用）。 */
+/**
+ * 新登记始终使用主 RP ID（新 passkey 仅绑定 primary）。
+ * 遗留 desk rpID 仍在配置时，desk Host 的认证选项选用 desk rpID，
+ * 因此 primary 绑定的 passkey 只能在主域（nopaiseh.com）登录，不能在 desk 登录。
+ */
 export async function buildRegistrationOptions(
   existing: StoredCredential[],
 ) {
@@ -109,18 +113,22 @@ export async function verifyLoginAssertion(
   });
 }
 
+/**
+ * 登记校验：expectedRPID 仅主 RP ID（拒绝遗留 rpID 的 attestation）；
+ * expectedOrigin 仍为完整允许列表（可从 desk Origin 登记主域 passkey）。
+ */
 export async function verifyRegistrationAttestation(
   response: unknown,
   expectedChallenge: string,
 ): Promise<VerifiedRegistrationResponse> {
-  const { expectedRPIDs, origins } = rpConfig();
+  const { rpID, origins } = rpConfig();
   return verifyRegistrationResponse({
     response: response as Parameters<
       typeof verifyRegistrationResponse
     >[0]["response"],
     expectedChallenge,
     expectedOrigin: origins,
-    expectedRPID: expectedRPIDs,
+    expectedRPID: rpID,
     requireUserVerification: true,
     supportedAlgorithmIDs: [...REGISTRATION_SUPPORTED_ALGORITHM_IDS],
   });

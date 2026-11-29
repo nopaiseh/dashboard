@@ -256,24 +256,18 @@ describe("registration vs authentication rpID", () => {
     );
   });
 
-  it("verification passes expectedRPID and expectedOrigin as arrays", async () => {
+  it("authentication verification accepts primary and legacy rpIDs", async () => {
     const verifyAuthenticationResponse = vi.fn().mockResolvedValue({
-      verified: false,
-    });
-    const verifyRegistrationResponse = vi.fn().mockResolvedValue({
       verified: false,
     });
     vi.doMock("@simplewebauthn/server", () => ({
       generateRegistrationOptions: vi.fn(),
       generateAuthenticationOptions: vi.fn(),
       verifyAuthenticationResponse,
-      verifyRegistrationResponse,
+      verifyRegistrationResponse: vi.fn(),
     }));
 
-    const {
-      verifyLoginAssertion,
-      verifyRegistrationAttestation,
-    } = await import("@/lib/webauthn");
+    const { verifyLoginAssertion } = await import("@/lib/webauthn");
 
     await verifyLoginAssertion(
       { id: "cred-fixture" },
@@ -294,16 +288,42 @@ describe("registration vs authentication rpID", () => {
         ],
       }),
     );
+  });
 
-    await verifyRegistrationAttestation({ id: "att-fixture" }, "chal");
+  it("registration verification expects only primary rpID (legacy attestation rejected)", async () => {
+    const verifyRegistrationResponse = vi.fn().mockResolvedValue({
+      verified: false,
+    });
+    vi.doMock("@simplewebauthn/server", () => ({
+      generateRegistrationOptions: vi.fn(),
+      generateAuthenticationOptions: vi.fn(),
+      verifyAuthenticationResponse: vi.fn(),
+      verifyRegistrationResponse,
+    }));
+
+    const { verifyRegistrationAttestation } = await import("@/lib/webauthn");
+
+    // Fake fixture only: assert expectedRPID is primary alone so a
+    // desk-bound attestation would fail SimpleWebAuthn's rpID check.
+    await verifyRegistrationAttestation(
+      { id: "att-fixture-legacy-rpid" },
+      "chal",
+    );
     expect(verifyRegistrationResponse).toHaveBeenCalledWith(
       expect.objectContaining({
-        expectedRPID: ["nopaiseh.com", "desk.nopaiseh.com"],
+        expectedRPID: "nopaiseh.com",
         expectedOrigin: [
           "https://nopaiseh.com",
           "https://desk.nopaiseh.com",
         ],
       }),
+    );
+    const arg = verifyRegistrationResponse.mock.calls[0][0] as {
+      expectedRPID: string | string[];
+    };
+    expect(arg.expectedRPID).toBe("nopaiseh.com");
+    expect(arg.expectedRPID).not.toEqual(
+      expect.arrayContaining(["desk.nopaiseh.com"]),
     );
   });
 });

@@ -32,7 +32,7 @@
 
 1. **首次登记已关闭**：`/setup`、`/setup/confirm`、`/api/auth/setup/*` 一律 **404**。无魔法链接、无 setup-grant、应用层不再走 `bootstrap` 模式。
 2. **新设备（已登录 invite）**：已登录 + 现场 passkey → `POST /api/auth/register/invite` 签发短时一次性令牌；新设备持令牌调用 `POST /api/auth/register/options`（`one_time`）→ WebAuthn 登记 → `verify`。`pubKeyCredParams` **仅** ES256 (`-7`) 与 RS256 (`-257`)，禁止 ML-DSA-44 (`-48`)。`residentKey` 仍为 `required`。目前**无 UI** 暴露 invite；API 保留不变。
-3. **登录**：会话 cookie 闲置 12h，绝对上限 7 天（`iat` 首次签发，滑动续期不改）；锁定逻辑集中 `evaluateLoginLockout`（只按 IP 锁 15 分钟；凭据与全站失败只告警——options 未登录可拿到凭据 ID，按凭据锁会被换 IP 锁死主人）。认证选项的 `rpId` 按请求 Host **仅从**已配置 RP ID 允许列表选取（`desk.nopaiseh.com` → 遗留 rpID；`nopaiseh.com` → 主 rpID）；未知 Host 拒绝。校验时 `expectedRPID` / `expectedOrigin` 均为允许列表数组。
+3. **登录**：会话 cookie 闲置 12h，绝对上限 7 天（`iat` 首次签发，滑动续期不改）；锁定逻辑集中 `evaluateLoginLockout`（只按 IP 锁 15 分钟；凭据与全站失败只告警——options 未登录可拿到凭据 ID，按凭据锁会被换 IP 锁死主人）。认证选项的 `rpId` 按请求 Host **仅从**已配置 RP ID 允许列表选取（`desk.nopaiseh.com` → 遗留 rpID；`nopaiseh.com` → 主 rpID）；未知 Host 拒绝。认证校验时 `expectedRPID` / `expectedOrigin` 均为允许列表数组；**登记**校验的 `expectedRPID` **仅**主 RP ID（拒绝遗留 rpID attestation），`expectedOrigin` 仍为完整允许列表。
 4. **决定 / 所有者操作 step-up**：须带 `content_hash` 或动作绑定；挑战抢占；前端只见通用错误。step-up 选项与登录相同的 Host→rpId 规则。
 5. **丢失全部 passkey**：无自助恢复。须在 Supabase 侧人工介入（例如 SQL 写入 invite one-time token 或新凭据）后再登录。
 
@@ -40,13 +40,19 @@
 
 旧 passkey 绑定 `rpID=desk.nopaiseh.com`，迁移期间须继续可用，避免锁死。
 
-1. **合并本 PR**（代码默认：主 rpID `nopaiseh.com`、遗留 `desk.nopaiseh.com`、Origin 双站；生产若仍显式设置 desk 的 `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` / `WEBAUTHN_RP_NAME`，行为与合并前一致）
-2. **再改生产环境变量**（本 PR **不**改 Vercel / Supabase）：`WEBAUTHN_RP_ID=nopaiseh.com`，`WEBAUTHN_LEGACY_RP_IDS=desk.nopaiseh.com`，`WEBAUTHN_ORIGINS=https://nopaiseh.com,https://desk.nopaiseh.com`（可保留或同步 `WEBAUTHN_RP_NAME` / `SITE_NAME`）
-3. 所有者在 `nopaiseh.com`（或 desk，登记始终用主 rpID）**登记新的主域 passkey + 备份**
-4. 确认可在 `nopaiseh.com` 登录与 step-up
-5. **后续 PR** 移除遗留 rpID / desk Origin 默认与相关逻辑
+**重要**：遗留 desk rpID 仍在配置时，`desk.nopaiseh.com` 上的认证选项会选用 desk rpID，因此**主 rpID（`nopaiseh.com`）绑定的新 passkey 只能在 `nopaiseh.com` 登录**，不能在 desk 登录。desk 登录仍依赖旧的 desk 绑定 passkey，直到遗留配置移除。
 
-新登记始终使用**主** `WEBAUTHN_RP_ID`（从 desk Origin 登记主 rpID 合法：`nopaiseh.com` 是 `desk.nopaiseh.com` 的可注册后缀）。`/api/agent/*` 仍直接由 desk 提供，本过渡**不含** agent API 重定向。
+正确切换顺序：
+
+1. **合并代码**（默认：主 rpID `nopaiseh.com`、遗留 `desk.nopaiseh.com`、Origin 双站）。**生产环境变量暂不改动**；若生产仍显式设置 desk 的 `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` / `WEBAUTHN_RP_NAME`，行为与合并前一致。
+2. **确认 desk 登录仍可用**（生产 env 未改时的基线）。
+3. 根域名已绑定且所有者批准后，**一次性同时**改生产环境变量（**切勿只改** `WEBAUTHN_RP_ID`）：`WEBAUTHN_RP_ID=nopaiseh.com`，`WEBAUTHN_LEGACY_RP_IDS=desk.nopaiseh.com`，`WEBAUTHN_ORIGINS=https://nopaiseh.com,https://desk.nopaiseh.com`（可保留或同步 `WEBAUTHN_RP_NAME` / `SITE_NAME`）。本仓库变更**不**改 Vercel / Supabase。
+4. 所有者用**旧 desk passkey**在 `desk.nopaiseh.com` 登录。
+5. 在已登录会话中**登记主域 passkey + 备份**（登记始终绑定主 `WEBAUTHN_RP_ID`；可从 desk 或主站 Origin 发起，因 `nopaiseh.com` 是 desk 的可注册后缀）。
+6. **确认可在 `nopaiseh.com` 登录与 step-up**。在此之前**不要删除**旧 desk passkey。
+7. **后续 PR** 移除遗留 rpID / desk Origin 默认与相关逻辑。
+
+`/api/agent/*` 仍直接由 desk 提供，本过渡**不含** agent API 重定向。
 
 ## 姐妹接口
 
@@ -122,7 +128,7 @@ AAD：`dashboard_blocks:{id}:payload:v{N}`（与 items 共用密钥环；按信�
 | `SUPABASE_SERVICE_ROLE_KEY` | service role；仅服务器；业务 DB |
 | `SESSION_SECRET` | 会话 JWT HMAC；≥32 字节，不足则拒绝 |
 | `WEBAUTHN_RP_ID` | 主 RP ID（新登记绑定）；默认 `nopaiseh.com` |
-| `WEBAUTHN_LEGACY_RP_IDS` | 逗号分隔遗留 RP ID（认证校验与 Host 选取）；默认 `desk.nopaiseh.com`；须等于主 RP ID 或其子域 |
+| `WEBAUTHN_LEGACY_RP_IDS` | 逗号分隔遗留 RP ID（**仅**认证校验与 Host 选取；登记不用）；默认 `desk.nopaiseh.com`；须等于主 RP ID 或其子域；本地 primary 非 `nopaiseh.com` 时须显式设为空 |
 | `WEBAUTHN_RP_NAME` | WebAuthn RP 显示名；默认 `nopaiseh` |
 | `WEBAUTHN_ORIGINS` | 逗号分隔允许 Origin（校验 + cookie 写操作）；未设则回退 `WEBAUTHN_ORIGIN`；二者皆无则默认主站+desk |
 | `WEBAUTHN_ORIGIN` | 单 Origin 回退（兼容旧配置） |
