@@ -326,6 +326,9 @@ export async function patchAgentTokenMeta(
   if (!existing || existing.agent_id !== input.agentId) {
     return { ok: false, status: 404, error: "token not found" };
   }
+  if (existing.revoked_at) {
+    return { ok: false, status: 409, error: "token already revoked" };
+  }
 
   const patch: { name?: string; alias?: string | null } = {};
   if (input.name !== undefined) patch.name = input.name;
@@ -386,6 +389,21 @@ export async function replaceAgentTokenDashboards(
   }
   if (!agent) {
     return { ok: false, status: 404, error: "agent not found" };
+  }
+
+  const { data: existing, error: loadError } = await supabase
+    .from("agent_tokens")
+    .select("id, agent_id, revoked_at")
+    .eq("id", input.tokenId)
+    .maybeSingle();
+  if (loadError) {
+    return { ok: false, status: 500, error: "failed to load token" };
+  }
+  if (!existing || existing.agent_id !== input.agentId) {
+    return { ok: false, status: 404, error: "token not found" };
+  }
+  if (existing.revoked_at) {
+    return { ok: false, status: 409, error: "token already revoked" };
   }
 
   const categories = canonicalizeDashboardCategories(input.categories);

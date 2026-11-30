@@ -8,9 +8,8 @@ import { normalizeDashboardCategories } from "@/lib/dashboard/category";
 export function canonicalizeDashboardCategories(
   categories: readonly string[],
 ): string[] {
-  return [...normalizeDashboardCategories(categories)].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  // Default .sort() = UTF-16 code-unit order (stable for normalized lowercase).
+  return [...normalizeDashboardCategories(categories)].sort();
 }
 
 /**

@@ -5,9 +5,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { authenticateAgentToken } from "@/lib/agent-auth";
-import { computeCategoriesHash } from "@/lib/dashboard/categories-hash";
+import {
+  canonicalizeDashboardCategories,
+  computeCategoriesHash,
+} from "@/lib/dashboard/categories-hash";
 import { hashAgentToken } from "@/lib/crypto";
 import { resetRateLimits } from "@/lib/rate-limit";
+import { patchAgentTokenSchema } from "@/lib/validation";
 import {
   mockAgentTokenDashboardsFrom,
   mockDashboardWritersFrom,
@@ -35,6 +39,12 @@ describe("computeCategoriesHash", () => {
     expect(a).toBe(
       createHash("sha256").update("bank\ncpf", "utf8").digest("hex"),
     );
+  });
+
+  it("sorts by default UTF-16 code-unit order (not localeCompare)", () => {
+    const got = canonicalizeDashboardCategories(["travel", "bank", "cpf"]);
+    expect(got).toEqual(["bank", "cpf", "travel"]);
+    expect(got).toEqual(["travel", "bank", "cpf"].sort());
   });
 });
 
@@ -275,6 +285,22 @@ describe("update scopes step-up binding", () => {
               }),
             };
           }
+          if (table === "agent_tokens") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: opts.tokenId ?? TOKEN_A,
+                      agent_id: opts.agentId ?? AGENT_A,
+                      revoked_at: null,
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
           throw new Error(`unexpected ${table}`);
         },
         rpc: async () => ({ data: null, error: null }),
@@ -407,6 +433,22 @@ describe("update scopes step-up binding", () => {
                 eq: () => ({
                   maybeSingle: async () => ({
                     data: { id: AGENT_A, slug: "alpha" },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "agent_tokens") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: TOKEN_A,
+                      agent_id: AGENT_A,
+                      revoked_at: null,
+                    },
                     error: null,
                   }),
                 }),
@@ -729,6 +771,314 @@ describe("PATCH token meta", () => {
     );
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toMatch(/alias/);
+  });
+
+  it("alias empty string becomes null (not 400)", () => {
+    const parsed = patchAgentTokenSchema.safeParse({ alias: "" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.alias).toBeNull();
+    }
+  });
+
+  it("rejects PATCH name or alias on revoked token with 409", async () => {
+    async function patchRevoked(body: Record<string, unknown>) {
+      vi.resetModules();
+      resetRateLimits();
+      process.env.SUPABASE_URL = "https://example.supabase.co";
+      process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+      process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
+      process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
+      vi.doMock("@/lib/origin", () => ({
+        assertSameOrigin: () => ({ ok: true }),
+      }));
+      vi.doMock("@/lib/auth-guard", () => ({
+        requireSession: async () => ({ ok: true }),
+      }));
+      vi.doMock("@/lib/supabase/server", () => ({
+        getServiceClient: () => ({
+          from: (table: string) => {
+            if (table === "agents") {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: { id: AGENT_A, slug: "alpha" },
+                      error: null,
+                    }),
+                  }),
+                }),
+              };
+            }
+            if (table === "agent_tokens") {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: TOKEN_A,
+                        agent_id: AGENT_A,
+                        name: "old",
+                        alias: "old-alias",
+                        created_at: "2026-01-01T00:00:00.000Z",
+                        revoked_at: "2026-01-02T00:00:00.000Z",
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+                update: () => {
+                  throw new Error("must not update revoked token");
+                },
+              };
+            }
+            throw new Error(`unexpected ${table}`);
+          },
+        }),
+      }));
+      const { PATCH } = await import(
+        "@/app/api/owner/agents/[id]/tokens/[tokenId]/route"
+      );
+      return PATCH(
+        new Request(
+          `https://nopaiseh.com/api/owner/agents/${AGENT_A}/tokens/${TOKEN_A}`,
+          {
+            method: "PATCH",
+            headers: {
+              "content-type": "application/json",
+              origin: "https://nopaiseh.com",
+            },
+            body: JSON.stringify(body),
+          },
+        ),
+        { params: Promise.resolve({ id: AGENT_A, tokenId: TOKEN_A }) },
+      );
+    }
+
+    for (const body of [{ name: "x" }, { alias: "new-alias" }]) {
+      const res = await patchRevoked(body);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "token already revoked",
+      );
+    }
+  });
+
+  it("rejects invalid UUID path params with 404", async () => {
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => {
+        throw new Error("must not hit db for invalid uuid");
+      },
+    }));
+
+    const { PATCH } = await import(
+      "@/app/api/owner/agents/[id]/tokens/[tokenId]/route"
+    );
+    const res = await PATCH(
+      new Request(
+        "https://nopaiseh.com/api/owner/agents/not-a-uuid/tokens/also-bad",
+        {
+          method: "PATCH",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://nopaiseh.com",
+          },
+          body: JSON.stringify({ name: "x" }),
+        },
+      ),
+      { params: Promise.resolve({ id: "not-a-uuid", tokenId: "also-bad" }) },
+    );
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "token not found",
+    );
+  });
+});
+
+describe("revoked token scopes + invalid UUID on dashboards/revoke", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    resetRateLimits();
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+    process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
+  });
+
+  it("rejects dashboards update on revoked token with 409", async () => {
+    const cats = ["bank"];
+    const { createAgentTokenStepUpBinding } = await import(
+      "@/lib/agent-token-stepup"
+    );
+    const binding = await createAgentTokenStepUpBinding({
+      challengeId: CHALLENGE_ID,
+      action: "update_agent_token_scopes",
+      agentId: AGENT_A,
+      tokenId: TOKEN_A,
+      categoriesHash: computeCategoriesHash(cats),
+    });
+
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/passkey-step-up", () => ({
+      consumePasskeyAssertion: async () => ({
+        ok: true,
+        credentialId: CRED_ID,
+      }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: (table: string) => {
+          if (table === "agents") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: AGENT_A, slug: "alpha" },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "agent_tokens") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: TOKEN_A,
+                      agent_id: AGENT_A,
+                      revoked_at: "2026-01-02T00:00:00.000Z",
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          throw new Error(`unexpected ${table}`);
+        },
+        rpc: async () => {
+          throw new Error("rpc must not run for revoked token");
+        },
+      }),
+    }));
+
+    const { PUT } = await import(
+      "@/app/api/owner/agents/[id]/tokens/[tokenId]/dashboards/route"
+    );
+    const res = await PUT(
+      new Request(
+        `https://nopaiseh.com/api/owner/agents/${AGENT_A}/tokens/${TOKEN_A}/dashboards`,
+        {
+          method: "PUT",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://nopaiseh.com",
+          },
+          body: JSON.stringify({
+            challenge_id: CHALLENGE_ID,
+            assertion: { id: CRED_ID },
+            binding,
+            categories: cats,
+          }),
+        },
+      ),
+      { params: Promise.resolve({ id: AGENT_A, tokenId: TOKEN_A }) },
+    );
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "token already revoked",
+    );
+  });
+
+  it("rejects invalid UUID on dashboards and revoke with 404", async () => {
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => {
+        throw new Error("must not hit db for invalid uuid");
+      },
+    }));
+
+    const { PUT } = await import(
+      "@/app/api/owner/agents/[id]/tokens/[tokenId]/dashboards/route"
+    );
+    const dashRes = await PUT(
+      new Request(
+        "https://nopaiseh.com/api/owner/agents/bad/tokens/also-bad/dashboards",
+        {
+          method: "PUT",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://nopaiseh.com",
+          },
+          body: JSON.stringify({
+            challenge_id: CHALLENGE_ID,
+            assertion: { id: CRED_ID },
+            binding: "x",
+            categories: [],
+          }),
+        },
+      ),
+      { params: Promise.resolve({ id: "bad", tokenId: "also-bad" }) },
+    );
+    expect(dashRes.status).toBe(404);
+
+    vi.resetModules();
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+    process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars!!";
+    process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => {
+        throw new Error("must not hit db for invalid uuid");
+      },
+    }));
+
+    const { POST } = await import(
+      "@/app/api/owner/agents/[id]/tokens/[tokenId]/revoke/route"
+    );
+    const revokeRes = await POST(
+      new Request(
+        "https://nopaiseh.com/api/owner/agents/bad/tokens/also-bad/revoke",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://nopaiseh.com",
+          },
+          body: JSON.stringify({
+            challenge_id: CHALLENGE_ID,
+            assertion: { id: CRED_ID },
+            binding: "x",
+          }),
+        },
+      ),
+      { params: Promise.resolve({ id: "bad", tokenId: "also-bad" }) },
+    );
+    expect(revokeRes.status).toBe(404);
   });
 });
 

@@ -6,6 +6,7 @@ import {
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
 import { assertSameOrigin } from "@/lib/origin";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isValidUuid } from "@/lib/read/ids";
 import { requireRequest } from "@/lib/require-request";
 import { getServiceClient } from "@/lib/supabase/server";
 import { patchAgentTokenSchema } from "@/lib/validation";
@@ -45,6 +46,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const { id: agentId, tokenId } = await context.params;
+  if (!isValidUuid(agentId) || !isValidUuid(tokenId)) {
+    return jsonError(404, "token not found");
+  }
 
   let body: unknown;
   try {

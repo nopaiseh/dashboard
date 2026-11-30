@@ -7,22 +7,103 @@ DELETE FROM public.agent_tokens;
 DELETE FROM public.dashboard_writers;
 DELETE FROM public.agents
 WHERE id IN (
-  'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'
+  'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+  'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4'
 );
 
 INSERT INTO public.agents (id, slug, name, area)
-VALUES (
-  'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
-  'issue-scope-a',
-  'Issue Scope A',
-  'ops'
-);
+VALUES
+  (
+    'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+    'issue-scope-a',
+    'Issue Scope A',
+    'ops'
+  ),
+  (
+    'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4',
+    'issue-scope-b',
+    'Issue Scope B',
+    'ops'
+  );
 
 INSERT INTO public.dashboard_writers (category, agent_id)
 VALUES
   ('cpf', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'),
   ('bank', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'),
-  ('travel', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3');
+  ('travel', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'),
+  ('goals', 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4');
+
+-- EXECUTE grants: anon/authenticated denied; service_role allowed
+-- (old atomic + new with-dashboards + replace)
+DO $$
+BEGIN
+  IF has_function_privilege(
+    'anon',
+    'public.issue_agent_token_atomic(uuid, text, boolean)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'anon must not EXECUTE issue_agent_token_atomic';
+  END IF;
+  IF has_function_privilege(
+    'authenticated',
+    'public.issue_agent_token_atomic(uuid, text, boolean)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE issue_agent_token_atomic';
+  END IF;
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.issue_agent_token_atomic(uuid, text, boolean)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'service_role must EXECUTE issue_agent_token_atomic';
+  END IF;
+
+  IF has_function_privilege(
+    'anon',
+    'public.issue_agent_token_with_dashboards(uuid, text, boolean, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'anon must not EXECUTE issue_agent_token_with_dashboards';
+  END IF;
+  IF has_function_privilege(
+    'authenticated',
+    'public.issue_agent_token_with_dashboards(uuid, text, boolean, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE issue_agent_token_with_dashboards';
+  END IF;
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.issue_agent_token_with_dashboards(uuid, text, boolean, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'service_role must EXECUTE issue_agent_token_with_dashboards';
+  END IF;
+
+  IF has_function_privilege(
+    'anon',
+    'public.replace_agent_token_dashboards(uuid, uuid, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'anon must not EXECUTE replace_agent_token_dashboards';
+  END IF;
+  IF has_function_privilege(
+    'authenticated',
+    'public.replace_agent_token_dashboards(uuid, uuid, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'authenticated must not EXECUTE replace_agent_token_dashboards';
+  END IF;
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.replace_agent_token_dashboards(uuid, uuid, text[])',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'service_role must EXECUTE replace_agent_token_dashboards';
+  END IF;
+END;
+$$;
 
 -- Issue with only 1 of 3 writers selected → whitelist exactly 1 row
 DO $$
@@ -96,6 +177,30 @@ BEGIN
 END;
 $$;
 
+-- Category normalization: trim + lower + dedupe
+DO $$
+DECLARE
+  v_id uuid;
+  v_cats text[];
+BEGIN
+  SELECT id INTO v_id
+  FROM public.issue_agent_token_with_dashboards(
+    'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+    'hash-issue-norm-cat-00000000000000000000000000000000',
+    false,
+    ARRAY[' Bank ', 'BANK', 'travel', ' TRAVEL ']
+  );
+
+  SELECT array_agg(category ORDER BY category) INTO v_cats
+  FROM public.agent_token_dashboards
+  WHERE token_id = v_id;
+
+  IF v_cats IS DISTINCT FROM ARRAY['bank', 'travel']::text[] THEN
+    RAISE EXCEPTION 'normalization expected {bank,travel}, got %', v_cats;
+  END IF;
+END;
+$$;
+
 -- Empty issue → zero whitelist rows (even though trigger would seed writers)
 DO $$
 DECLARE
@@ -117,6 +222,64 @@ BEGIN
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'empty categories should clear trigger seed, got %', v_count;
   END IF;
+END;
+$$;
+
+-- XJ409: replace on revoked token
+DO $$
+DECLARE
+  v_id uuid;
+BEGIN
+  SELECT id INTO v_id
+  FROM public.issue_agent_token_with_dashboards(
+    'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+    'hash-issue-revoked-000000000000000000000000000000000',
+    false,
+    ARRAY['bank']
+  );
+
+  UPDATE public.agent_tokens
+  SET revoked_at = now()
+  WHERE id = v_id;
+
+  BEGIN
+    PERFORM public.replace_agent_token_dashboards(
+      'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+      v_id,
+      ARRAY['cpf']
+    );
+    RAISE EXCEPTION 'expected XJ409 on revoked token';
+  EXCEPTION
+    WHEN SQLSTATE 'XJ409' THEN
+      NULL; -- ok
+  END;
+END;
+$$;
+
+-- Cross-agent XJ404: token belongs to agent A, call with agent B
+DO $$
+DECLARE
+  v_id uuid;
+BEGIN
+  SELECT id INTO v_id
+  FROM public.issue_agent_token_with_dashboards(
+    'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+    'hash-issue-cross-agent-00000000000000000000000000000',
+    false,
+    ARRAY['bank']
+  );
+
+  BEGIN
+    PERFORM public.replace_agent_token_dashboards(
+      'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4',
+      v_id,
+      ARRAY['goals']
+    );
+    RAISE EXCEPTION 'expected XJ404 on cross-agent replace';
+  EXCEPTION
+    WHEN SQLSTATE 'XJ404' THEN
+      NULL; -- ok
+  END;
 END;
 $$;
 

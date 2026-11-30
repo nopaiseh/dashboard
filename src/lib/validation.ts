@@ -217,17 +217,20 @@ export const stepUpOptionsSchema = z.union([
 /** Optional display name; empty string allowed; max 64. */
 export const agentTokenNameSchema = z.string().max(64);
 
-/** Optional kebab-case alias (2–32) or null to clear. */
-export const agentTokenAliasSchema = z.union([
-  z.null(),
-  z
-    .string()
-    .min(2, { message: "alias 长度须为 2–32 个字符" })
-    .max(32, { message: "alias 长度须为 2–32 个字符" })
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-      message: "alias 须为小写字母、数字与连字符（如 my-token）",
-    }),
-]);
+/** Optional kebab-case alias (2–32) or null to clear. Empty string → null. */
+export const agentTokenAliasSchema = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z.union([
+    z.null(),
+    z
+      .string()
+      .min(2, { message: "alias 长度须为 2–32 个字符" })
+      .max(32, { message: "alias 长度须为 2–32 个字符" })
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+        message: "alias 须为小写字母、数字与连字符（如 my-token）",
+      }),
+  ]),
+);
 
 const agentSlugSchema = z
   .string()
