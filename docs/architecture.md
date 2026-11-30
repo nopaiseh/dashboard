@@ -11,10 +11,11 @@
 | 对象 | 说明 |
 |------|------|
 | `agents` | 姐妹（slug / name / area / bot_id） |
-| `agent_tokens` | Bearer 令牌 sha256；`revoked_at` 可作废重发（令牌本身不带分类白名单） |
+| `agent_tokens` | Bearer 令牌 sha256；`name`（≤64）、可选 `alias`（kebab-case 2–32，未吊销唯一）；`revoked_at` 可作废重发 |
+| `agent_token_dashboards` | 每枚令牌的看板分类白名单（PK `(token_id, category)`）；空 → 该令牌无看板写入权 |
 | `items` | 事项；`content_hash` = sha256(JSON.stringify([kind, title, body, options, source_url, normalize(due_at)]))；`due_at` 比对前统一 `toISOString()` |
 | `item_events` | 只增不改（禁止 UPDATE/DELETE/TRUNCATE）；决定记录 credential_id、verified_at、content_hash |
-| `dashboard_writers` | 看板写入人多对多（PK `(category, agent_id)`）；列表为空则该分类一切 agent 写入 403；仅 owner（session + step-up）可添加/移除。回填：普通分类全员；`cpf`/`bank` 仅当唯一 cpf 拥有者时回填一次；`travel` 从不回填（仅 owner 指定） |
+| `dashboard_writers` | 看板写入人多对多（PK `(category, agent_id)`）；列表为空则该分类一切 agent 写入 403；仅 owner（session + step-up）可添加/移除。回填：普通分类全员；`cpf`/`bank` 仅当唯一 cpf 拥有者时回填一次；`travel` 从不回填（仅 owner 指定）。**有效写入权 = writers ∩ 令牌白名单** |
 | `dashboard_sections` / `dashboard_blocks` | 通用 dashboard 分区/区块；敏感内容在 `payload`（应用层加密）；可选明文 `block_key` + 部分唯一索引 `(section_id, block_key)` |
 | `dashboard_block_events` | 区块审计，只增不改（禁止 UPDATE/DELETE/TRUNCATE） |
 | `daily_summaries` | 每日小结 |

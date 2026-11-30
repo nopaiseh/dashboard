@@ -37,10 +37,15 @@ export {
 export {
   addDashboardWriter,
   assertAgentIsCategoryWriter,
+  assertAgentTokenIsCategoryWriter,
   backfillDashboardWriters,
   listDashboardWriters,
   removeDashboardWriter,
 } from "@/lib/dashboard/writers";
+export {
+  canonicalizeDashboardCategories,
+  computeCategoriesHash,
+} from "@/lib/dashboard/categories-hash";
 export {
   isBlockKeyAllowedForCategory,
   allowedBlockKeysForCategory,

@@ -372,7 +372,8 @@ describe("dashboard write routes: identical invalid payload bodies", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({

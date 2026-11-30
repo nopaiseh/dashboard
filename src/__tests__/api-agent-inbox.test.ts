@@ -23,7 +23,8 @@ describe("GET /api/agent/inbox pagination & offset cursor", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_ID, tokenHash: "hash" },
+        agent: { agentId: AGENT_ID,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
 

@@ -6,6 +6,7 @@ import {
   resetRateLimits,
 } from "@/lib/rate-limit";
 
+const TOKEN_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const AGENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 type RpcCall = { name: string; args: Record<string, unknown> };
@@ -59,6 +60,7 @@ function mockSupabase(options: {
     args: Record<string, unknown>,
   ) => Promise<RpcResult> | RpcResult;
   tokenRow?: {
+    id: string;
     agent_id: string;
     token_hash: string;
     revoked_at: string | null;
@@ -182,6 +184,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         error: null,
       }),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -232,6 +235,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         throw new Error("day rpc should not run after minute deny");
       },
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -274,6 +278,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         };
       },
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -332,6 +337,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         error: null,
       }),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: "2026-01-01T00:00:00.000Z",
@@ -416,6 +422,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         return { data: null, error: { message: "db down" } };
       },
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -461,6 +468,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
             })
           : { data: null, error: { message: "db down" } },
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -509,6 +517,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         error: null,
       }),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -545,6 +554,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
     const { supabase } = mockSupabase({
       rpcImpl: createWindowedRpcMock(),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -633,7 +643,8 @@ describe("resolveAgentFromRequest DB rate limit", () => {
           error: null,
         }),
         tokenRow: {
-          agent_id: AGENT_ID,
+          id: TOKEN_ID,
+        agent_id: AGENT_ID,
           token_hash: tokenHash,
           revoked_at: null,
         },
@@ -665,6 +676,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         error: null,
       }),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: tokenHash,
         revoked_at: null,
@@ -701,7 +713,8 @@ describe("resolveAgentFromRequest DB rate limit", () => {
           error: null,
         }),
         tokenRow: {
-          agent_id: AGENT_ID,
+          id: TOKEN_ID,
+        agent_id: AGENT_ID,
           token_hash: tokenHash,
           revoked_at: null,
         },
@@ -721,7 +734,8 @@ describe("resolveAgentFromRequest DB rate limit", () => {
           error: null,
         }),
         tokenRow: {
-          agent_id: AGENT_ID,
+          id: TOKEN_ID,
+        agent_id: AGENT_ID,
           token_hash: tokenHash,
           revoked_at: "2026-01-01T00:00:00.000Z",
         },
@@ -790,7 +804,8 @@ describe("resolveAgentFromRequest DB rate limit", () => {
           error: null,
         }),
         tokenRow: {
-          agent_id: AGENT_ID,
+          id: TOKEN_ID,
+        agent_id: AGENT_ID,
           token_hash: firstHash,
           revoked_at: null,
         },
@@ -810,7 +825,8 @@ describe("resolveAgentFromRequest DB rate limit", () => {
           error: null,
         }),
         tokenRow: {
-          agent_id: AGENT_ID,
+          id: TOKEN_ID,
+        agent_id: AGENT_ID,
           token_hash: tokenHash,
           revoked_at: null,
         },
@@ -857,6 +873,7 @@ describe("resolveAgentFromRequest DB rate limit", () => {
         error: null,
       }),
       tokenRow: {
+        id: TOKEN_ID,
         agent_id: AGENT_ID,
         token_hash: lateHash,
         revoked_at: null,

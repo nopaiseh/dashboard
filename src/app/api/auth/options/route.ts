@@ -1,5 +1,6 @@
 import { createAgentTokenStepUpBinding } from "@/lib/agent-token-stepup";
 import { requireSession } from "@/lib/auth-guard";
+import { computeCategoriesHash } from "@/lib/dashboard/categories-hash";
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
 import { assertSameOrigin } from "@/lib/origin";
 import {
@@ -161,6 +162,16 @@ export async function POST(request: Request) {
     return jsonError(500, "unavailable");
   }
 
+  const categories =
+    "categories" in parsed.data && Array.isArray(parsed.data.categories)
+      ? parsed.data.categories
+      : undefined;
+  const categoriesHash =
+    parsed.data.action === "issue_agent_token" ||
+    parsed.data.action === "update_agent_token_scopes"
+      ? computeCategoriesHash(categories ?? [])
+      : undefined;
+
   const binding = await createAgentTokenStepUpBinding({
     challengeId: challengeRow.id,
     action: parsed.data.action,
@@ -172,6 +183,7 @@ export async function POST(request: Request) {
       "category" in parsed.data
         ? String(parsed.data.category).trim().toLowerCase()
         : undefined,
+    categoriesHash,
   });
 
   return jsonOk({

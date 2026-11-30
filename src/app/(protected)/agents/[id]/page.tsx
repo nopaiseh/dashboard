@@ -5,6 +5,8 @@ import { AppShell } from "@/components/qingjian/AppShell";
 import { AgentDetailTabs } from "@/components/qingjian/AgentDetailTabs";
 import { AgentTokensPanel } from "@/components/qingjian/AgentTokensPanel";
 import { ItemList } from "@/components/qingjian/ItemList";
+import { canonicalizeDashboardCategories } from "@/lib/dashboard/categories-hash";
+import { listDashboardWriters } from "@/lib/dashboard/writers";
 import { listAgentsWithTokens } from "@/lib/owner-agent-tokens";
 import { isValidUuid, loadItemsForAgent } from "@/lib/read";
 import { getServiceClient } from "@/lib/supabase/server";
@@ -24,14 +26,20 @@ export default async function AgentDetailPage({ params }: PageProps) {
   }
 
   return withUiReadGuard(async () => {
-    const [{ siteName, counts }, result, agentsWithTokens] = await Promise.all([
-      loadShellData(),
-      loadItemsForAgent(id),
-      listAgentsWithTokens(getServiceClient()),
-    ]);
+    const supabase = getServiceClient();
+    const [{ siteName, counts }, result, agentsWithTokens, writers] =
+      await Promise.all([
+        loadShellData(),
+        loadItemsForAgent(id),
+        listAgentsWithTokens(supabase),
+        listDashboardWriters(supabase),
+      ]);
     if (!result) notFound();
 
     const agentTokens = agentsWithTokens.filter((a) => a.id === id);
+    const writerCategories = canonicalizeDashboardCategories(
+      writers.filter((w) => w.agent_id === id).map((w) => w.category),
+    );
 
     return (
       <AppShell active="agents" counts={counts} siteName={siteName}>
@@ -44,7 +52,11 @@ export default async function AgentDetailPage({ params }: PageProps) {
               <ItemList items={result.items} emptyText="这位专员暂无事项" />
             }
             tokensPanel={
-              <AgentTokensPanel initialAgents={agentTokens} agentId={id} />
+              <AgentTokensPanel
+                initialAgents={agentTokens}
+                agentId={id}
+                writerCategories={writerCategories}
+              />
             }
           />
         </Suspense>

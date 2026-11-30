@@ -11,7 +11,7 @@ import {
   privacyOptionsForCategory,
 } from "@/lib/dashboard/nric-guard";
 import { parseDashboardBlockPayload } from "@/lib/dashboard/parse-payload";
-import { assertAgentIsCategoryWriter } from "@/lib/dashboard/writers";
+import { assertAgentTokenIsCategoryWriter } from "@/lib/dashboard/writers";
 import type {
   DashboardBlockPublic,
   DashboardBlockRow,
@@ -133,9 +133,10 @@ export async function PUT(request: Request, context: RouteContext) {
     return dashboardInvalidPayloadResponse();
   }
 
-  const writer = await assertAgentIsCategoryWriter(
+  const writer = await assertAgentTokenIsCategoryWriter(
     supabase,
     auth.agent.agentId,
+    auth.agent.tokenId,
     sectionRow.category,
   );
   if (!writer.ok) {
@@ -206,6 +207,7 @@ export async function PUT(request: Request, context: RouteContext) {
         {
           p_block_id: legacyId,
           p_agent_id: auth.agent.agentId,
+          p_token_id: auth.agent.tokenId,
           p_touch_block_type: true,
           p_block_type: parsed.data.block_type,
           p_touch_sort_order: touchSort,
@@ -260,6 +262,7 @@ export async function PUT(request: Request, context: RouteContext) {
     // Omit → NULL → SQL COALESCE preserves existing sort_order on update.
     p_sort_order: parsed.data.sort_order ?? null,
     p_agent_id: auth.agent.agentId,
+    p_token_id: auth.agent.tokenId,
     p_payload: encryptedPayload,
   });
 

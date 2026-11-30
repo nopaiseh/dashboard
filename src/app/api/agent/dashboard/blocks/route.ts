@@ -17,7 +17,7 @@ import {
   earlyValidateDashboardPayload,
   parseDashboardBlockPayload,
 } from "@/lib/dashboard/parse-payload";
-import { assertAgentIsCategoryWriter } from "@/lib/dashboard/writers";
+import { assertAgentTokenIsCategoryWriter } from "@/lib/dashboard/writers";
 import type {
   DashboardBlockPublic,
   DashboardBlockRow,
@@ -113,9 +113,10 @@ export async function POST(request: Request) {
     return dashboardInvalidPayloadResponse();
   }
 
-  const writer = await assertAgentIsCategoryWriter(
+  const writer = await assertAgentTokenIsCategoryWriter(
     supabase,
     auth.agent.agentId,
+    auth.agent.tokenId,
     sectionRow.category,
   );
   if (!writer.ok) {
@@ -180,6 +181,7 @@ export async function POST(request: Request) {
     p_block_type: planned.plan.block_type,
     p_sort_order: planned.plan.sort_order,
     p_agent_id: planned.plan.agent_id,
+    p_token_id: auth.agent.tokenId,
     p_payload: encryptedPayload,
     p_block_key: blockKey ?? null,
   });

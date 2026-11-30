@@ -5,7 +5,7 @@ import {
   containsSingaporeNricOrFin,
   privacyOptionsForCategory,
 } from "@/lib/dashboard/nric-guard";
-import { assertAgentIsCategoryWriter } from "@/lib/dashboard/writers";
+import { assertAgentTokenIsCategoryWriter } from "@/lib/dashboard/writers";
 import { dashboardInvalidPayloadResponse } from "@/lib/dashboard/write-errors";
 import { jsonError, jsonOk } from "@/lib/http";
 import { getServiceClient } from "@/lib/supabase/server";
@@ -46,9 +46,10 @@ export async function POST(request: Request) {
     return dashboardInvalidPayloadResponse();
   }
 
-  const writer = await assertAgentIsCategoryWriter(
+  const writer = await assertAgentTokenIsCategoryWriter(
     supabase,
     auth.agent.agentId,
+    auth.agent.tokenId,
     parsed.data.category,
   );
   if (!writer.ok) {

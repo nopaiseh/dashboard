@@ -147,6 +147,10 @@ export const authVerifySchema = z
   })
   .strict();
 
+const dashboardCategoriesInputSchema = z
+  .array(z.string().min(1).max(64))
+  .max(64);
+
 /** 决定 step-up，或所有者令牌操作 step-up（绑定动作 / agent / token）。 */
 export const stepUpOptionsSchema = z.union([
   z
@@ -160,6 +164,7 @@ export const stepUpOptionsSchema = z.union([
       purpose: z.literal("step_up"),
       action: z.literal("issue_agent_token"),
       agent_id: z.string().uuid(),
+      categories: dashboardCategoriesInputSchema.optional().default([]),
     })
     .strict(),
   z
@@ -195,10 +200,37 @@ export const stepUpOptionsSchema = z.union([
   z
     .object({
       purpose: z.literal("step_up"),
+      action: z.literal("update_agent_token_scopes"),
+      agent_id: z.string().uuid(),
+      token_id: z.string().uuid(),
+      categories: dashboardCategoriesInputSchema,
+    })
+    .strict(),
+  z
+    .object({
+      purpose: z.literal("step_up"),
       action: z.literal("register_invite"),
     })
     .strict(),
 ]);
+
+/** Optional display name; empty string allowed; max 64. */
+export const agentTokenNameSchema = z.string().max(64);
+
+/** Optional kebab-case alias (2–32) or null to clear. Empty string → null. */
+export const agentTokenAliasSchema = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z.union([
+    z.null(),
+    z
+      .string()
+      .min(2, { message: "alias 长度须为 2–32 个字符" })
+      .max(32, { message: "alias 长度须为 2–32 个字符" })
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+        message: "alias 须为小写字母、数字与连字符（如 my-token）",
+      }),
+  ]),
+);
 
 const agentSlugSchema = z
   .string()
@@ -226,6 +258,7 @@ export const issueAgentTokenSchema = z
     challenge_id: z.string().uuid(),
     binding: z.string().min(1).max(4096),
     revoke_previous: z.boolean().optional().default(true),
+    categories: dashboardCategoriesInputSchema.optional().default([]),
   })
   .strict();
 
@@ -234,6 +267,27 @@ export const revokeAgentTokenSchema = z
     assertion: webauthnCredentialPayloadSchema,
     challenge_id: z.string().uuid(),
     binding: z.string().min(1).max(4096),
+  })
+  .strict();
+
+/** PATCH name / alias — no passkey; at least one field required. */
+export const patchAgentTokenSchema = z
+  .object({
+    name: agentTokenNameSchema.optional(),
+    alias: agentTokenAliasSchema.optional(),
+  })
+  .strict()
+  .refine((v) => v.name !== undefined || v.alias !== undefined, {
+    message: "name or alias required",
+  });
+
+/** Replace per-token dashboard whitelist (passkey step-up). */
+export const updateAgentTokenScopesSchema = z
+  .object({
+    assertion: webauthnCredentialPayloadSchema,
+    challenge_id: z.string().uuid(),
+    binding: z.string().min(1).max(4096),
+    categories: dashboardCategoriesInputSchema,
   })
   .strict();
 
