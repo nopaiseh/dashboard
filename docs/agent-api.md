@@ -152,7 +152,7 @@ curl -sS -X POST 'https://nopaiseh.com/api/agent/items/ITEM_UUID/result-read' \
 明文只允许：`category`、`block_type`、`sort_order`、拥有姐妹 `agent_id`、可选明文 `block_key`、时间戳。  
 标题 / 数值 / 正文 / 一行标题 / 列表等内容一律进加密 `payload`（与 items 相同的 AES-256-GCM 信封 `v{N}:…`；AAD=`dashboard_blocks:{id}:payload:v{N}`；无遗留明文）。  
 **无 DELETE**：只提供 POST/PATCH/PUT（按 key upsert）；写入经 RPC 与 `dashboard_block_events` 同事务。  
-**看板写入人**：`dashboard_writers(category, agent_id)` 多对多。agent 对该分类的一切写操作（建分区、建/改/upsert block）仅当令牌所属 agent 在该分类写入人列表中才允许；**列表为空 → 一律 403**。owner 可添加/移除/列出（`POST`/`DELETE`/`GET /api/owner/dashboard/writers`，写操作须 session + passkey step-up）；agent 不能改。令牌本身不再带分类白名单。  
+**看板写入权限（交集）**：有效权限 = `dashboard_writers(category, agent_id)` ∩ `agent_token_dashboards(token_id, category)`。任一侧没有该分类 → `403`（文案仅为 `forbidden`，不透露有哪些分类）。agent 对该分类的一切写操作（建分区、建/改/upsert block）都走此检查；区块写入 RPC 另带必填 `p_token_id`。owner 可添加/移除/列出 writers（`POST`/`DELETE`/`GET /api/owner/dashboard/writers`，写操作须 session + passkey step-up）；令牌白名单由 owner 在签发时勾选，或经 step-up（`update_agent_token_scopes`）整体替换。  
 返回解密 body 的响应带 `Cache-Control: no-store`。更改 `block_type` 时必须同时提交符合新类型的 `payload`，否则 `400`。
 
 ### `block_key` 按分区白名单
@@ -402,8 +402,11 @@ curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/
 
 ## 令牌生命周期（所有者）
 
-- 签发 / 吊销：专员详情页「令牌」标签（`/agents/[id]?tab=tokens`）（每次操作重新验通行密钥）。令牌**不**附带分类白名单。
-- 签发 `POST /api/owner/agents/:id/tokens`：通行密钥 step-up；库中只存 SHA-256 哈希。
+- 签发 / 吊销 / 改看板白名单：专员详情页「令牌」标签（`/agents/[id]?tab=tokens`）（每次操作重新验通行密钥）。
+- 签发 `POST /api/owner/agents/:id/tokens`：通行密钥 step-up（`action=issue_agent_token`），binding 绑定 `categories_hash`；body 含 `categories`（整体选定的看板白名单；空 = 无看板写入权）。同事务 RPC `issue_agent_token_with_dashboards` 覆盖临时触发器抄入的 writers。库中只存 SHA-256 哈希；响应永不返回 `token_hash`。
+- 改名称 / alias：`PATCH /api/owner/agents/:id/tokens/:tokenId`（登录 + 同源，**无需**通行密钥；限流 + 审计 + IDOR）。`alias` 须 kebab-case 2–32；与其它未吊销令牌冲突 → 友好 `409`。
+- 改看板白名单：`PUT /api/owner/agents/:id/tokens/:tokenId/dashboards`（step-up `action=update_agent_token_scopes`，binding 绑定 `categories_hash` + `token_id`）；**整体替换**；所选分类须 ⊆ 该 agent 的 writers。
+- `categories_hash`：对分类去重、排序、规范化后用 `\n` 连接再 SHA-256；空列表 = 空字符串的 SHA-256。发起 step-up 时服务端计算并写入 binding；应用时重算比对。
 - 吊销写 `revoked_at`，不删行；吊销后立即 `401`。默认发新令牌时勾选「同时吊销旧令牌」。
 
 ## 看板写入人（所有者）

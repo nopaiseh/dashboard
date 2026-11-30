@@ -2,7 +2,7 @@ import { resolveAgentFromRequest } from "@/lib/agent-service";
 import { planPatchSection } from "@/lib/dashboard/logic";
 import { containsSingaporeNricOrFin } from "@/lib/dashboard/nric-guard";
 import type { DashboardSectionRow } from "@/lib/dashboard/types";
-import { assertAgentIsCategoryWriter } from "@/lib/dashboard/writers";
+import { assertAgentTokenIsCategoryWriter } from "@/lib/dashboard/writers";
 import { dashboardInvalidPayloadResponse } from "@/lib/dashboard/write-errors";
 import { jsonError, jsonOk } from "@/lib/http";
 import { isValidUuid } from "@/lib/read/ids";
@@ -61,10 +61,11 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const sectionRow = existing as DashboardSectionRow;
 
-  // Must be writer of the current category; if renaming, also of the new one.
-  const currentWriter = await assertAgentIsCategoryWriter(
+  // Must be writer ∩ token whitelist for current category; if renaming, also the new one.
+  const currentWriter = await assertAgentTokenIsCategoryWriter(
     supabase,
     auth.agent.agentId,
+    auth.agent.tokenId,
     sectionRow.category,
   );
   if (!currentWriter.ok) {
@@ -72,9 +73,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   if (parsed.data.category !== undefined) {
-    const nextWriter = await assertAgentIsCategoryWriter(
+    const nextWriter = await assertAgentTokenIsCategoryWriter(
       supabase,
       auth.agent.agentId,
+      auth.agent.tokenId,
       parsed.data.category,
     );
     if (!nextWriter.ok) {

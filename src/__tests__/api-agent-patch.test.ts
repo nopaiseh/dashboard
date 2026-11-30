@@ -145,7 +145,8 @@ describe("agent PATCH API / concurrency", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: existing.agent_id, tokenHash: "h" },
+        agent: { agentId: existing.agent_id,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "h" },
       }),
     }));
 
@@ -197,7 +198,8 @@ describe("agent PATCH API / concurrency", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: existing.agent_id, tokenHash: "h" },
+        agent: { agentId: existing.agent_id,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "h" },
       }),
     }));
 

@@ -1,5 +1,6 @@
 import { verifyAgentTokenStepUpBinding } from "@/lib/agent-token-stepup";
 import { requireSession } from "@/lib/auth-guard";
+import { computeCategoriesHash } from "@/lib/dashboard/categories-hash";
 import {
   auditOwnerAgentToken,
   issueAgentToken,
@@ -59,10 +60,12 @@ export async function POST(request: Request, context: RouteContext) {
     return jsonError(400, "invalid body", { details: parsed.error.flatten() });
   }
 
+  const categoriesHash = computeCategoriesHash(parsed.data.categories);
   const bindingOk = await verifyAgentTokenStepUpBinding(parsed.data.binding, {
     challengeId: parsed.data.challenge_id,
     action: "issue_agent_token",
     agentId,
+    categoriesHash,
   });
   if (!bindingOk) {
     return jsonError(400, "invalid binding");
@@ -82,6 +85,7 @@ export async function POST(request: Request, context: RouteContext) {
   const issued = await issueAgentToken(supabase, {
     agentId,
     revokePrevious: parsed.data.revoke_previous,
+    categories: parsed.data.categories,
   });
   if (!issued.ok) {
     return jsonError(issued.status, issued.error);
@@ -93,6 +97,7 @@ export async function POST(request: Request, context: RouteContext) {
     token_id: issued.tokenId,
     credential_id: passkey.credentialId,
     at: issued.createdAt,
+    categories: issued.categories,
   });
 
   return jsonOk(
@@ -102,6 +107,7 @@ export async function POST(request: Request, context: RouteContext) {
       id_suffix: agentTokenIdSuffix(issued.tokenId),
       created_at: issued.createdAt,
       agent_slug: issued.agentSlug,
+      categories: issued.categories,
     },
     {
       status: 201,

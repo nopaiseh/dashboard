@@ -3,8 +3,12 @@
 export interface AgentTokenListItem {
   id: string;
   id_suffix: string;
+  name: string;
+  alias: string | null;
   created_at: string;
   revoked_at: string | null;
+  /** Normalized dashboard categories this token may write. */
+  categories: string[];
 }
 
 export interface AgentWithTokens {

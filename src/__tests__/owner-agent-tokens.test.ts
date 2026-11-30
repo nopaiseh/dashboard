@@ -6,6 +6,7 @@ import {
   hashAgentToken,
 } from "@/lib/crypto";
 import { authenticateAgentToken } from "@/lib/agent-auth";
+import { computeCategoriesHash } from "@/lib/dashboard/categories-hash";
 import { resetRateLimits } from "@/lib/rate-limit";
 
 const AGENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -28,12 +29,13 @@ describe("agent bearer token generation", () => {
     const hash = hashAgentToken(raw);
     expect(
       authenticateAgentToken(raw, [
-        { agent_id: AGENT_ID, token_hash: hash, revoked_at: null },
+        { id: TOKEN_ID, agent_id: AGENT_ID, token_hash: hash, revoked_at: null },
       ])?.agentId,
     ).toBe(AGENT_ID);
     expect(
       authenticateAgentToken(raw, [
         {
+          id: TOKEN_ID,
           agent_id: AGENT_ID,
           token_hash: hash,
           revoked_at: "2026-01-01T00:00:00.000Z",
@@ -124,6 +126,7 @@ describe("owner agent token APIs", () => {
       challengeId: CHALLENGE_ID,
       action: "issue_agent_token",
       agentId: AGENT_ID,
+      categoriesHash: computeCategoriesHash([]),
     });
 
     const { POST } = await import(
@@ -163,6 +166,7 @@ describe("owner agent token APIs", () => {
       challengeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
       action: "issue_agent_token",
       agentId: AGENT_ID,
+      categoriesHash: computeCategoriesHash([]),
     });
 
     const { POST } = await import(
@@ -265,7 +269,9 @@ describe("owner agent token APIs", () => {
 
   it("issues token once: response has plaintext, no hash; list has no plaintext", async () => {
     const auditSpy = vi.spyOn(console, "info").mockImplementation(() => {});
-    const inserted: Array<Record<string, unknown>> = [];
+    const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> =
+      [];
+    let issuedHash = "";
     let rawForAuth = "";
 
     vi.doMock("@/lib/origin", () => ({
@@ -289,6 +295,7 @@ describe("owner agent token APIs", () => {
       challengeId: CHALLENGE_ID,
       action: "issue_agent_token",
       agentId: AGENT_ID,
+      categoriesHash: computeCategoriesHash([]),
     });
 
     vi.doMock("@/lib/supabase/server", () => ({
@@ -303,73 +310,6 @@ describe("owner agent token APIs", () => {
                     error: null,
                   }),
                 }),
-              }),
-            };
-          }
-          if (table === "agent_tokens") {
-            return {
-              update: () => ({
-                eq: () => ({
-                  is: () => Promise.resolve({ error: null }),
-                }),
-              }),
-              insert: (row: Record<string, unknown>) => {
-                inserted.push(row);
-                return {
-                  select: () => ({
-                    single: async () => ({
-                      data: {
-                        id: TOKEN_ID,
-                        created_at: "2026-11-27T00:00:00.000Z",
-                      },
-                      error: null,
-                    }),
-                  }),
-                };
-              },
-              select: (cols: string) => {
-                void cols;
-                return {
-                  is: () =>
-                    Promise.resolve({
-                      // After revoke_previous, no active tokens remain.
-                      data: [],
-                      error: null,
-                    }),
-                  order: () =>
-                    Promise.resolve({
-                      data: [
-                        {
-                          id: TOKEN_ID,
-                          agent_id: AGENT_ID,
-                          created_at: "2026-11-27T00:00:00.000Z",
-                          revoked_at: null,
-                                      },
-                      ],
-                      error: null,
-                    }),
-                };
-              },
-            };
-          }
-          if (table === "dashboard_sections") {
-            return {
-              select: () =>
-                Promise.resolve({
-                  data: [
-                    {
-                      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-                      agent_id: AGENT_ID,
-                      category: "cpf",
-                    },
-                  ],
-                  error: null,
-                }),
-            };
-          }
-          if (table === "agents") {
-            return {
-              select: () => ({
                 order: () =>
                   Promise.resolve({
                     data: [
@@ -387,7 +327,56 @@ describe("owner agent token APIs", () => {
               }),
             };
           }
+          if (table === "agent_tokens") {
+            return {
+              select: (cols: string) => {
+                void cols;
+                return {
+                  order: () =>
+                    Promise.resolve({
+                      data: [
+                        {
+                          id: TOKEN_ID,
+                          agent_id: AGENT_ID,
+                          name: "",
+                          alias: null,
+                          created_at: "2026-11-27T00:00:00.000Z",
+                          revoked_at: null,
+                        },
+                      ],
+                      error: null,
+                    }),
+                };
+              },
+            };
+          }
+          if (table === "agent_token_dashboards") {
+            return {
+              select: () => ({
+                in: () =>
+                  Promise.resolve({
+                    data: [],
+                    error: null,
+                  }),
+              }),
+            };
+          }
           throw new Error(`unexpected table ${table}`);
+        },
+        rpc: async (name: string, args: Record<string, unknown>) => {
+          rpcCalls.push({ name, args });
+          if (name === "issue_agent_token_with_dashboards") {
+            issuedHash = String(args.p_token_hash ?? "");
+            return {
+              data: {
+                id: TOKEN_ID,
+                created_at: "2026-11-27T00:00:00.000Z",
+                agent_slug: "sister-01",
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: { message: `unexpected rpc ${name}` } };
         },
       }),
     }));
@@ -422,19 +411,32 @@ describe("owner agent token APIs", () => {
     rawForAuth = body.token as string;
     expect(rawForAuth.startsWith(AGENT_TOKEN_PREFIX)).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(/token_hash/);
-    expect(inserted[0]?.token_hash).toBe(hashAgentToken(rawForAuth));
-    expect(inserted[0]?.token_hash).not.toBe(rawForAuth);
+    expect(rpcCalls[0]?.name).toBe("issue_agent_token_with_dashboards");
+    expect(rpcCalls[0]?.args.p_categories).toEqual([]);
+    expect(issuedHash).toBe(hashAgentToken(rawForAuth));
+    expect(issuedHash).not.toBe(rawForAuth);
 
     // issued token passes agent-auth
     expect(
       authenticateAgentToken(rawForAuth, [
         {
+          id: TOKEN_ID,
           agent_id: AGENT_ID,
-          token_hash: inserted[0]?.token_hash as string,
+          token_hash: issuedHash,
           revoked_at: null,
         },
       ])?.agentId,
     ).toBe(AGENT_ID);
+    expect(
+      authenticateAgentToken(rawForAuth, [
+        {
+          id: TOKEN_ID,
+          agent_id: AGENT_ID,
+          token_hash: issuedHash,
+          revoked_at: null,
+        },
+      ])?.tokenId,
+    ).toBe(TOKEN_ID);
 
     // list endpoint: no plaintext / hash
     vi.resetModules();
@@ -478,10 +480,23 @@ describe("owner agent token APIs", () => {
                       {
                         id: TOKEN_ID,
                         agent_id: AGENT_ID,
+                        name: "",
+                        alias: null,
                         created_at: "2026-11-27T00:00:00.000Z",
                         revoked_at: null,
-                                  },
+                      },
                     ],
+                    error: null,
+                  }),
+              }),
+            };
+          }
+          if (table === "agent_token_dashboards") {
+            return {
+              select: () => ({
+                in: () =>
+                  Promise.resolve({
+                    data: [],
                     error: null,
                   }),
               }),
@@ -649,12 +664,14 @@ describe("agent-token step-up binding", () => {
       challengeId: CHALLENGE_ID,
       action: "issue_agent_token",
       agentId: AGENT_ID,
+      categoriesHash: computeCategoriesHash([]),
     });
     expect(
       await verifyAgentTokenStepUpBinding(binding, {
         challengeId: CHALLENGE_ID,
         action: "issue_agent_token",
         agentId: AGENT_ID,
+        categoriesHash: computeCategoriesHash([]),
       }),
     ).toBe(true);
     expect(
@@ -679,6 +696,7 @@ describe("agent-token step-up binding", () => {
         challengeId: CHALLENGE_ID,
         action: "issue_agent_token",
         agentId: AGENT_ID,
+        categoriesHash: computeCategoriesHash([]),
       },
       issuedAt,
     );
@@ -692,6 +710,7 @@ describe("agent-token step-up binding", () => {
           challengeId: CHALLENGE_ID,
           action: "issue_agent_token",
           agentId: AGENT_ID,
+          categoriesHash: computeCategoriesHash([]),
         },
         expiredAt,
       ),
@@ -741,6 +760,7 @@ describe("agent-token step-up binding", () => {
       challengeId: CHALLENGE_ID,
       action: "issue_agent_token",
       agentId: AGENT_ID,
+      categoriesHash: computeCategoriesHash([]),
     });
     const session = await createSessionToken();
 
@@ -750,6 +770,7 @@ describe("agent-token step-up binding", () => {
         challengeId: CHALLENGE_ID,
         action: "issue_agent_token",
         agentId: AGENT_ID,
+        categoriesHash: computeCategoriesHash([]),
       }),
     ).toBe(false);
 

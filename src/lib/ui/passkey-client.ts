@@ -233,17 +233,21 @@ export async function createAgentWithPasskey(input: {
 export async function issueAgentTokenWithPasskey(input: {
   agentId: string;
   revokePrevious: boolean;
+  categories?: string[];
 }): Promise<{
   token: string;
   token_id: string;
   id_suffix: string;
   created_at: string;
   agent_slug: string;
+  categories: string[];
 }> {
+  const categories = input.categories ?? [];
   const step = await assertWithBoundStepUp({
     purpose: "step_up",
     action: "issue_agent_token",
     agent_id: input.agentId,
+    categories,
   });
   const res = await sessionFetch(`/api/owner/agents/${input.agentId}/tokens`, {
     method: "POST",
@@ -253,6 +257,7 @@ export async function issueAgentTokenWithPasskey(input: {
       challenge_id: step.challenge_id,
       binding: step.binding,
       revoke_previous: input.revokePrevious,
+      categories,
     }),
   });
   if (!res.ok) {
@@ -264,6 +269,7 @@ export async function issueAgentTokenWithPasskey(input: {
     id_suffix: string;
     created_at: string;
     agent_slug: string;
+    categories: string[];
   };
 }
 
@@ -292,4 +298,76 @@ export async function revokeAgentTokenWithPasskey(input: {
   if (!res.ok) {
     throw new PasskeyError(await readError(res), res.status);
   }
+}
+
+export async function updateAgentTokenScopesWithPasskey(input: {
+  agentId: string;
+  tokenId: string;
+  categories: string[];
+}): Promise<{ categories: string[] }> {
+  const step = await assertWithBoundStepUp({
+    purpose: "step_up",
+    action: "update_agent_token_scopes",
+    agent_id: input.agentId,
+    token_id: input.tokenId,
+    categories: input.categories,
+  });
+  const res = await sessionFetch(
+    `/api/owner/agents/${input.agentId}/tokens/${input.tokenId}/dashboards`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        assertion: step.assertion,
+        challenge_id: step.challenge_id,
+        binding: step.binding,
+        categories: input.categories,
+      }),
+    },
+  );
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as { categories: string[] };
+}
+
+export async function patchAgentTokenMeta(input: {
+  agentId: string;
+  tokenId: string;
+  name?: string;
+  alias?: string | null;
+}): Promise<{
+  token: {
+    id: string;
+    id_suffix: string;
+    name: string;
+    alias: string | null;
+    created_at: string;
+    revoked_at: string | null;
+  };
+}> {
+  const body: Record<string, unknown> = {};
+  if (input.name !== undefined) body.name = input.name;
+  if (input.alias !== undefined) body.alias = input.alias;
+  const res = await sessionFetch(
+    `/api/owner/agents/${input.agentId}/tokens/${input.tokenId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as {
+    token: {
+      id: string;
+      id_suffix: string;
+      name: string;
+      alias: string | null;
+      created_at: string;
+      revoked_at: string | null;
+    };
+  };
 }

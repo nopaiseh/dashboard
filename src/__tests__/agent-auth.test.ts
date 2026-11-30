@@ -70,12 +70,14 @@ describe("agent auth", () => {
     const raw = "live-token";
     const agent = authenticateAgentToken(raw, [
       {
+        id: "tok-1",
         agent_id: "agent-1",
         token_hash: hashAgentToken(raw),
         revoked_at: null,
       },
     ]);
     expect(agent?.agentId).toBe("agent-1");
+    expect(agent?.tokenId).toBe("tok-1");
     expect(agent?.tokenHash).toBe(hashAgentToken(raw));
   });
 });

@@ -49,3 +49,51 @@ export function mockWritersAllowing(...agentIds: string[]) {
     }),
   };
 }
+
+/**
+ * Per-token dashboard whitelist mock.
+ * @param tokenCategories tokenId → allowed categories; omit / empty → deny.
+ */
+export function mockAgentTokenDashboardsFrom(
+  tokenCategories: Record<string, readonly string[]>,
+) {
+  return {
+    select: () => ({
+      eq: (_col: string, tokenId: string) => ({
+        eq: (_col2: string, category: string) => ({
+          maybeSingle: async () => {
+            const key = String(category).trim().toLowerCase();
+            const cats = tokenCategories[tokenId] ?? [];
+            const normalized = cats.map((c) => String(c).trim().toLowerCase());
+            if (normalized.includes(key)) {
+              return {
+                data: { token_id: tokenId, category: key },
+                error: null,
+              };
+            }
+            return { data: null, error: null };
+          },
+        }),
+      }),
+    }),
+  };
+}
+
+/** Allow any category for any token (legacy tests that only assert writers). */
+export function mockAgentTokenDashboardsAllowAny() {
+  return {
+    select: () => ({
+      eq: (_col: string, tokenId: string) => ({
+        eq: (_col2: string, category: string) => ({
+          maybeSingle: async () => ({
+            data: {
+              token_id: tokenId,
+              category: String(category).trim().toLowerCase(),
+            },
+            error: null,
+          }),
+        }),
+      }),
+    }),
+  };
+}

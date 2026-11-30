@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encryptBlockPayload } from "@/lib/dashboard/crypto";
+import { mockAgentTokenDashboardsAllowAny } from "./helpers/dashboard-writer-mock";
 
 const AGENT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -27,7 +28,8 @@ describe("dashboard block PATCH ownership (route)", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_B, tokenHash: "hash" },
+        agent: { agentId: AGENT_B,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -49,6 +51,10 @@ describe("dashboard block PATCH ownership (route)", () => {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_blocks") {
             return {

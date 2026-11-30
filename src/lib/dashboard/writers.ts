@@ -1,6 +1,7 @@
 /**
- * Per-category dashboard writers (many-to-many). Owner adds/removes agents;
- * write allowed only when the token agent is listed. Empty list → deny all.
+ * Per-category dashboard writers (many-to-many) ∩ per-token whitelist.
+ * Effective write permission = agent writers ∩ token dashboards.
+ * Empty either side → deny. 403 never reveals which categories exist.
  */
 
 import "server-only";
@@ -19,7 +20,7 @@ export type WriterCheckResult =
   | { ok: false; status: 403; error: string };
 
 /**
- * Fail closed: no membership row for (category, agent) → 403.
+ * Fail closed: agent must be a dashboard_writers member for the category.
  */
 export async function assertAgentIsCategoryWriter(
   supabase: SupabaseClient,
@@ -42,6 +43,46 @@ export async function assertAgentIsCategoryWriter(
     return { ok: false, status: 403, error: "forbidden" };
   }
   if (!data || data.agent_id !== agentId) {
+    return { ok: false, status: 403, error: "forbidden" };
+  }
+  return { ok: true };
+}
+
+/**
+ * Fail closed: agent writers ∩ token whitelist. Do not mention categories
+ * in the error string (avoids leaking scope).
+ */
+export async function assertAgentTokenIsCategoryWriter(
+  supabase: SupabaseClient,
+  agentId: string,
+  tokenId: string,
+  category: string,
+): Promise<WriterCheckResult> {
+  const needle = normalizeDashboardCategory(category);
+  if (!needle || !tokenId) {
+    return { ok: false, status: 403, error: "forbidden" };
+  }
+
+  const agentOk = await assertAgentIsCategoryWriter(
+    supabase,
+    agentId,
+    needle,
+  );
+  if (!agentOk.ok) {
+    return agentOk;
+  }
+
+  const { data, error } = await supabase
+    .from("agent_token_dashboards")
+    .select("category")
+    .eq("token_id", tokenId)
+    .eq("category", needle)
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, status: 403, error: "forbidden" };
+  }
+  if (!data || data.category !== needle) {
     return { ok: false, status: 403, error: "forbidden" };
   }
   return { ok: true };

@@ -10,6 +10,7 @@ import {
   createDashboardBlockSchema,
   dashboardPayloadSchemaFor,
 } from "@/lib/validation";
+import { mockAgentTokenDashboardsAllowAny } from "./helpers/dashboard-writer-mock";
 
 const KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 const SECTION_ID = "11111111-1111-4111-8111-111111111111";
@@ -161,7 +162,8 @@ function cpfSection() {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
   }
@@ -277,6 +279,10 @@ function cpfSection() {
               }),
             };
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return {
               select: () => ({
@@ -363,6 +369,10 @@ function cpfSection() {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -458,6 +468,10 @@ function cpfSection() {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -565,6 +579,10 @@ function cpfSection() {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -685,6 +703,10 @@ function cpfSection() {
               }),
             };
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return {
               select: () => ({
@@ -788,6 +810,10 @@ function cpfSection() {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {

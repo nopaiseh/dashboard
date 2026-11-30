@@ -6,6 +6,7 @@ import {
 } from "@/lib/types";
 
 export interface TokenRecord {
+  id: string;
   agent_id: string;
   token_hash: string;
   revoked_at: string | null;
@@ -13,6 +14,7 @@ export interface TokenRecord {
 
 export interface AuthenticatedAgent {
   agentId: string;
+  tokenId: string;
   tokenHash: string;
 }
 
@@ -40,7 +42,11 @@ export function authenticateAgentToken(
       continue;
     }
     if (verifyAgentToken(rawToken, record.token_hash)) {
-      return { agentId: record.agent_id, tokenHash: presentedHash };
+      return {
+        agentId: record.agent_id,
+        tokenId: record.id,
+        tokenHash: presentedHash,
+      };
     }
   }
   return null;

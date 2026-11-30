@@ -49,8 +49,11 @@ const SAMPLE_AGENTS: AgentWithTokens[] = [
       {
         id: "tok-a",
         id_suffix: "aaaa",
+        name: "",
+        alias: null,
         created_at: "2026-01-02T00:00:00.000Z",
         revoked_at: null,
+        categories: [],
       },
     ],
   },
@@ -65,8 +68,11 @@ const SAMPLE_AGENTS: AgentWithTokens[] = [
       {
         id: "tok-b",
         id_suffix: "bbbb",
+        name: "",
+        alias: null,
         created_at: "2026-01-03T00:00:00.000Z",
         revoked_at: null,
+        categories: [],
       },
     ],
   },

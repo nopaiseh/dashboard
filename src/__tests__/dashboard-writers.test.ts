@@ -3,7 +3,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backfillDashboardWriters } from "@/lib/dashboard/writers";
-import { mockDashboardWritersFrom } from "./helpers/dashboard-writer-mock";
+import {
+  mockAgentTokenDashboardsAllowAny,
+  mockDashboardWritersFrom,
+} from "./helpers/dashboard-writer-mock";
 
 const AGENT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -69,7 +72,11 @@ describe("two writers may both write; remove → 403", () => {
       vi.doMock("@/lib/agent-service", () => ({
         resolveAgentFromRequest: async () => ({
           ok: true,
-          agent: { agentId, tokenHash: "hash" },
+          agent: {
+            agentId,
+            tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            tokenHash: "hash",
+          },
         }),
       }));
       vi.doMock("@/lib/supabase/server", () => ({
@@ -78,6 +85,10 @@ describe("two writers may both write; remove → 403", () => {
             if (table === "dashboard_writers") {
               return mockDashboardWritersFrom(writers);
             }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
             if (table === "dashboard_sections") {
               return {
                 insert: () => ({
@@ -185,6 +196,10 @@ describe("owner dashboard writers API", () => {
                 }),
               }),
             };
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           throw new Error(table);
         },

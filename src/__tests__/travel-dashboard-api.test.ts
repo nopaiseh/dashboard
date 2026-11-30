@@ -33,7 +33,10 @@ import {
   TRAVEL_BLOCK_KEYS,
   travelBlockKeyFor,
 } from "@/lib/travel-block-keys";
-import { mockDashboardWritersFrom } from "./helpers/dashboard-writer-mock";
+import {
+  mockAgentTokenDashboardsAllowAny,
+  mockDashboardWritersFrom,
+} from "./helpers/dashboard-writer-mock";
 
 const KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 const SECTION_ID = "11111111-1111-4111-8111-111111111111";
@@ -756,7 +759,8 @@ describe("travel writers gate", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -764,6 +768,10 @@ describe("travel writers gate", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ travel: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -811,7 +819,11 @@ describe("travel writers gate", () => {
       vi.doMock("@/lib/agent-service", () => ({
         resolveAgentFromRequest: async () => ({
           ok: true,
-          agent: { agentId, tokenHash: "hash" },
+          agent: {
+            agentId,
+            tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            tokenHash: "hash",
+          },
         }),
       }));
       vi.doMock("@/lib/supabase/server", () => ({
@@ -820,6 +832,10 @@ describe("travel writers gate", () => {
             if (table === "dashboard_writers") {
               return mockDashboardWritersFrom(writers);
             }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
             if (table === "dashboard_sections") {
               return {
                 insert: () => ({
@@ -862,7 +878,8 @@ describe("travel writers gate", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -870,6 +887,10 @@ describe("travel writers gate", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ travel: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           return {
             select: () => ({
@@ -939,7 +960,8 @@ describe("travel writers gate", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -947,6 +969,10 @@ describe("travel writers gate", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ travel: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -1048,7 +1074,8 @@ describe("travel write 400 issues (zod, no value echo)", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -1056,6 +1083,10 @@ describe("travel write 400 issues (zod, no value echo)", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ travel: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {

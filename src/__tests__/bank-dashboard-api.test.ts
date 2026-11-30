@@ -26,7 +26,10 @@ import {
 import { encryptBlockPayload } from "@/lib/dashboard/crypto";
 import { resetFieldKeyringCache } from "@/lib/crypto/fields-core";
 import { backfillDashboardWriters } from "@/lib/dashboard/writers";
-import { mockDashboardWritersFrom } from "./helpers/dashboard-writer-mock";
+import {
+  mockAgentTokenDashboardsAllowAny,
+  mockDashboardWritersFrom,
+} from "./helpers/dashboard-writer-mock";
 
 const KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 const SECTION_ID = "11111111-1111-4111-8111-111111111111";
@@ -148,7 +151,11 @@ describe("dashboard writers", () => {
       vi.doMock("@/lib/agent-service", () => ({
         resolveAgentFromRequest: async () => ({
           ok: true,
-          agent: { agentId, tokenHash: "hash" },
+          agent: {
+            agentId,
+            tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            tokenHash: "hash",
+          },
         }),
       }));
       vi.doMock("@/lib/supabase/server", () => ({
@@ -157,6 +164,10 @@ describe("dashboard writers", () => {
             if (table === "dashboard_writers") {
               return mockDashboardWritersFrom(writers);
             }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
             if (table === "dashboard_sections") {
               return {
                 insert: () => ({
@@ -199,7 +210,8 @@ describe("dashboard writers", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_B, tokenHash: "hash" },
+        agent: { agentId: AGENT_B,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
     vi.doMock("@/lib/supabase/server", () => ({
@@ -207,6 +219,10 @@ describe("dashboard writers", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           return {
             select: () => ({
@@ -572,6 +588,7 @@ describe("upsert by block_key", () => {
         ok: true,
         agent: {
           agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
           tokenHash: "hash",
         },
       }),
@@ -636,6 +653,10 @@ describe("upsert by block_key", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
           }
@@ -699,6 +720,10 @@ describe("upsert by block_key", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -768,6 +793,10 @@ describe("upsert by block_key", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -849,6 +878,10 @@ describe("upsert by block_key", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
           }
@@ -904,6 +937,10 @@ describe("upsert by block_key", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -972,6 +1009,10 @@ describe("upsert by block_key", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
           }
@@ -1023,6 +1064,10 @@ describe("upsert by block_key", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -1088,6 +1133,10 @@ describe("upsert by block_key", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
           }
@@ -1132,6 +1181,10 @@ describe("upsert by block_key", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           return {
             select: () => ({
@@ -1188,7 +1241,8 @@ describe("dashboard write 400 issues (zod, no value echo)", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
   }
@@ -1220,6 +1274,10 @@ describe("dashboard write 400 issues (zod, no value echo)", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -1281,6 +1339,10 @@ describe("dashboard write 400 issues (zod, no value echo)", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
           }
@@ -1334,6 +1396,10 @@ describe("dashboard write 400 issues (zod, no value echo)", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return bankSectionFrom();
@@ -1393,7 +1459,8 @@ describe("bank_ledger PUT privacy size cap", () => {
     vi.doMock("@/lib/agent-service", () => ({
       resolveAgentFromRequest: async () => ({
         ok: true,
-        agent: { agentId: AGENT_A, tokenHash: "hash" },
+        agent: { agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", tokenHash: "hash" },
       }),
     }));
   }
@@ -1443,6 +1510,10 @@ describe("bank_ledger PUT privacy size cap", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {
@@ -1530,6 +1601,10 @@ describe("bank_ledger PUT privacy size cap", () => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
           }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
+          }
           if (table === "dashboard_sections") {
             return {
               select: () => ({
@@ -1594,6 +1669,7 @@ describe("agent write logging hygiene", () => {
         ok: true,
         agent: {
           agentId: AGENT_A,
+          tokenId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
           tokenHash: "deadbeef".repeat(8),
         },
       }),
@@ -1603,6 +1679,10 @@ describe("agent write logging hygiene", () => {
         from: (table: string) => {
           if (table === "dashboard_writers") {
             return mockDashboardWritersFrom({ bank: AGENT_A, cpf: AGENT_A });
+          }
+
+          if (table === "agent_token_dashboards") {
+            return mockAgentTokenDashboardsAllowAny();
           }
           if (table === "dashboard_sections") {
             return {

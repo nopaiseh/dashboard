@@ -14,6 +14,7 @@ export type AgentTokenStepUpAction =
   | "create_agent"
   | "add_dashboard_writer"
   | "remove_dashboard_writer"
+  | "update_agent_token_scopes"
   | "register_invite";
 
 export interface AgentTokenStepUpBinding {
@@ -23,6 +24,11 @@ export interface AgentTokenStepUpBinding {
   tokenId?: string;
   /** Normalized category for add/remove_dashboard_writer. */
   category?: string;
+  /**
+   * SHA-256 hex of sorted unique normalized categories joined by `\n`
+   * (empty list → hash of empty string). Bound for issue / update scopes.
+   */
+  categoriesHash?: string;
 }
 
 /**
@@ -49,6 +55,7 @@ export async function createAgentTokenStepUpBinding(
   if (input.agentId) claims.agent_id = input.agentId;
   if (input.tokenId) claims.token_id = input.tokenId;
   if (input.category) claims.category = input.category;
+  if (input.categoriesHash) claims.categories_hash = input.categoriesHash;
 
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
@@ -87,6 +94,8 @@ export async function verifyAgentTokenStepUpBinding(
     const agentId = (payload as { agent_id?: string }).agent_id;
     const tokenId = (payload as { token_id?: string }).token_id;
     const category = (payload as { category?: string }).category;
+    const categoriesHash = (payload as { categories_hash?: string })
+      .categories_hash;
     if ((expected.agentId ?? undefined) !== (agentId ?? undefined)) {
       return false;
     }
@@ -94,6 +103,11 @@ export async function verifyAgentTokenStepUpBinding(
       return false;
     }
     if ((expected.category ?? undefined) !== (category ?? undefined)) {
+      return false;
+    }
+    if (
+      (expected.categoriesHash ?? undefined) !== (categoriesHash ?? undefined)
+    ) {
       return false;
     }
     return true;
