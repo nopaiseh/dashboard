@@ -247,7 +247,7 @@ function TrendSvg({
           x2={W - padR}
           y1={yAt(0)}
           y2={yAt(0)}
-          stroke="#94a3b8"
+          stroke="var(--qj-chart-slate)"
           strokeWidth={1.25}
           data-zero-line="1"
         />

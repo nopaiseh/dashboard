@@ -121,6 +121,7 @@ describe("unauthenticated access / proxy hardening", () => {
       "/apple-icon.png",
       "/brand/icon-192.png",
       "/brand/nopaiseh-full.svg",
+      "/brand/nopaiseh-full-on-dark.svg",
     ];
     for (const pathname of allowed) {
       const nextRequest = {

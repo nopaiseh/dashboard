@@ -47,6 +47,7 @@ describe("nopaiseh brand wordmark a11y", () => {
     expect(html).toContain('aria-label="nopaiseh"');
     expect(html).toContain("qj-wordmarkFull");
     expect(html).toContain('src="/brand/nopaiseh-full.svg"');
+    expect(html).toContain('/brand/nopaiseh-full-on-dark.svg');
     // 字标改为静态图，不再内联 ~60KB SVG path
     expect(html).not.toContain('viewBox="0 0 1397 362"');
   });

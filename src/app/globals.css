@@ -2,22 +2,53 @@
 @import "../components/qingjian/qingjian.css";
 
 :root {
+  /* 方案 A · 青简修订 — 浅色 */
   --qj-bg: #f3f5f3;
   --qj-bg-soft: #eff2f1;
   --qj-surface: #ffffff;
   --qj-ink: #1a1a1a;
-  --qj-ink-muted: #6b7280;
-  --qj-ink-soft: #9ca3af;
-  --qj-line: #e5e7eb;
+  /* 白底 7.49、列表底 6.62、浅绿底 6.46 */
+  --qj-ink-muted: #4d5753;
+  /* 与 muted 同级；保留别名以免旧引用断裂 */
+  --qj-ink-soft: var(--qj-ink-muted);
+  --qj-line: #c5cdc8;
   --qj-green: #2d5a47;
   --qj-green-deep: #1b4332;
   --qj-green-soft: #e8f0ec;
   --qj-green-mid: #d7e6de;
+  --qj-on-green: #ffffff;
   --qj-warn-bg: #f7e8d4;
-  --qj-warn-ink: #8a5a2b;
+  /* 告警字：浅色底 ≥4.5:1 */
+  --qj-warn-ink: #6b3f16;
   --qj-danger: #b42318;
-  --qj-danger-border: #d4a19a;
+  --qj-danger-border: #c47a72;
+  --qj-danger-bg: #fdecea;
   --qj-list-bg: #eaf3ee;
+  /* 图表/图形色（白底 ≥3:1，墨绿/茶褐系） */
+  --qj-chart-mint: #3f6b54;
+  --qj-chart-forest: #2d5a47;
+  --qj-chart-deep: #1b4332;
+  --qj-chart-tea: #8b5a24;
+  --qj-chart-slate: #5a6b7a;
+  --qj-chart-proj: #a8742f;
+  /* 芯片 */
+  --qj-chip-neutral-bg: #e8ebe9;
+  --qj-chip-ok-bg: #e4f0e9;
+  --qj-chip-ok-ink: #1b4332;
+  --qj-chip-ok-border: #9bc0ad;
+  --qj-chip-warn-bg: var(--qj-warn-bg);
+  --qj-chip-warn-ink: var(--qj-warn-ink);
+  --qj-chip-warn-border: #d4b07a;
+  --qj-chip-info-bg: #e8eeec;
+  --qj-chip-info-ink: #2a3d35;
+  --qj-chip-info-border: #b7c4be;
+  --qj-chip-danger-bg: var(--qj-danger-bg);
+  --qj-chip-danger-border: #e2a8a2;
+  /* CPF 扇区（与 cpfTheme 对齐） */
+  --oa: var(--qj-chart-mint);
+  --sa: var(--qj-chart-forest);
+  --ma: var(--qj-chart-tea);
+  --danger-bg: var(--qj-danger-bg);
   --qj-radius: 12px;
   --qj-radius-sm: 8px;
   --qj-shadow: 0 1px 2px rgb(0 0 0 / 4%);
@@ -26,6 +57,48 @@
   --qj-font-display: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
   --background: var(--qj-bg);
   --foreground: var(--qj-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --qj-bg: #121614;
+    --qj-bg-soft: #161b19;
+    --qj-surface: #1c221f;
+    --qj-ink: #e8ece9;
+    /* 暗底正文辅助 ≥4.5:1 */
+    --qj-ink-muted: #aeb8b2;
+    --qj-ink-soft: var(--qj-ink-muted);
+    --qj-line: #3a4540;
+    --qj-green: #4a8f6e;
+    --qj-green-deep: #b7dcc8;
+    --qj-green-soft: #24352c;
+    --qj-green-mid: #2a4036;
+    --qj-on-green: #0b120f;
+    --qj-warn-bg: #3a2e1c;
+    --qj-warn-ink: #e8c49a;
+    --qj-danger: #f07167;
+    --qj-danger-border: #c47a72;
+    --qj-danger-bg: #3a221f;
+    --qj-list-bg: #1a2820;
+    --qj-chart-mint: #6b9f85;
+    --qj-chart-forest: #4a8f6e;
+    --qj-chart-deep: #b7dcc8;
+    --qj-chart-tea: #d4a05a;
+    --qj-chart-slate: #8fa0b0;
+    --qj-chart-proj: #d4a05a;
+    --qj-chip-neutral-bg: #2a3330;
+    --qj-chip-ok-bg: #24352c;
+    --qj-chip-ok-ink: #b7dcc8;
+    --qj-chip-ok-border: #3d6b54;
+    --qj-chip-warn-border: #8a6b3a;
+    --qj-chip-info-bg: #24302c;
+    --qj-chip-info-ink: #c5d4ce;
+    --qj-chip-info-border: #3a4540;
+    --qj-chip-danger-border: #8a4a44;
+    --qj-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+    --background: var(--qj-bg);
+    --foreground: var(--qj-ink);
+  }
 }
 
 @theme inline {
@@ -42,6 +115,7 @@
 
 html {
   height: 100%;
+  color-scheme: light dark;
 }
 
 body {
@@ -54,6 +128,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--qj-font-display);
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -61,8 +141,19 @@ a {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
+}
+
+::placeholder {
+  color: var(--qj-ink-muted);
+  opacity: 1;
+}
+
+::-webkit-input-placeholder {
+  color: var(--qj-ink-muted);
+  opacity: 1;
 }
 
 :focus-visible {
