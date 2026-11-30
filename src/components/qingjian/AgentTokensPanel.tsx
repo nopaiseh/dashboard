@@ -154,8 +154,8 @@ export function AgentTokensPanel({
         </div>
       ) : null}
 
-      <label className={"qj-setupField"}>
-        <span className={"qj-setupLabel"}>
+      <label className={"qj-field"}>
+        <span className={"qj-label"}>
           <input
             type="checkbox"
             checked={revokePrevious}

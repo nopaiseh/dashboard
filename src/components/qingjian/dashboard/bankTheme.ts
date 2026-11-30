@@ -9,14 +9,15 @@ export const BANK_GROUP_LABELS: Record<BankGroup, string> = {
   fx: "外币",
 };
 
+/** 图表色白底 ≥3:1（墨绿 / 茶褐 / 石板系）。 */
 export const BANK_ACCOUNT_COLORS: Record<BankAccountKey, string> = {
   ocbc_salary: "#1b4332",
-  hsbc: "#a9c9b6",
-  trust: "#dcb77f",
-  posb: "#dcb77f",
+  hsbc: "#3f6b54",
+  trust: "#8b5a24",
+  posb: "#8b5a24",
   ocbc_savings: "#2d5a47",
   gxs: "#2d5a47",
-  wise: "#94a3b8",
+  wise: "#5a6b7a",
 };
 
 export const BANK_PROJ_STROKE = "#a8742f";

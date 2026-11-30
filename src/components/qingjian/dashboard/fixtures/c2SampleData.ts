@@ -4,9 +4,9 @@
  */
 
 export const C2_COLORS = {
-  oa: "#a9c9b6",
+  oa: "#3f6b54",
   sa: "#2d5a47",
-  ma: "#dcb77f",
+  ma: "#8b5a24",
 } as const;
 
 export const C2_TARGETS = {

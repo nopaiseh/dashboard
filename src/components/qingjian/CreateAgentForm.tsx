@@ -63,14 +63,14 @@ export function CreateAgentForm() {
           {error}
         </p>
       ) : null}
-      <form className={"qj-setupForm"} onSubmit={onCreate}>
-        <div className={"qj-setupField"}>
-          <label htmlFor={slugId} className={"qj-setupLabel"}>
+      <form className={"qj-form"} onSubmit={onCreate}>
+        <div className={"qj-field"}>
+          <label htmlFor={slugId} className={"qj-label"}>
             slug（小写 kebab-case）
           </label>
           <input
             id={slugId}
-            className={"qj-setupInput"}
+            className={"qj-input"}
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
@@ -80,13 +80,13 @@ export function CreateAgentForm() {
             disabled={pending}
           />
         </div>
-        <div className={"qj-setupField"}>
-          <label htmlFor={nameId} className={"qj-setupLabel"}>
+        <div className={"qj-field"}>
+          <label htmlFor={nameId} className={"qj-label"}>
             名称
           </label>
           <input
             id={nameId}
-            className={"qj-setupInput"}
+            className={"qj-input"}
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
@@ -94,26 +94,26 @@ export function CreateAgentForm() {
             disabled={pending}
           />
         </div>
-        <div className={"qj-setupField"}>
-          <label htmlFor={areaId} className={"qj-setupLabel"}>
+        <div className={"qj-field"}>
+          <label htmlFor={areaId} className={"qj-label"}>
             领域
           </label>
           <input
             id={areaId}
-            className={"qj-setupInput"}
+            className={"qj-input"}
             value={area}
             onChange={(e) => setArea(e.target.value)}
             maxLength={100}
             disabled={pending}
           />
         </div>
-        <div className={"qj-setupField"}>
-          <label htmlFor={botId} className={"qj-setupLabel"}>
+        <div className={"qj-field"}>
+          <label htmlFor={botId} className={"qj-label"}>
             bot_id（可选）
           </label>
           <input
             id={botId}
-            className={"qj-setupInput"}
+            className={"qj-input"}
             value={bot}
             onChange={(e) => setBot(e.target.value)}
             maxLength={128}
