@@ -128,15 +128,20 @@ export function LoginForm({
     <div className={"qj-login"}>
       <div className={"qj-loginBox"}>
         <h1 className={"qj-loginBrand"} aria-label="nopaiseh">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 静态 SVG 字标，避免内联 ~60KB */}
-          <img
-            src="/brand/nopaiseh-full.svg"
-            alt=""
-            className="qj-wordmarkFull"
-            width={1397}
-            height={362}
-            decoding="async"
-          />
+          <picture>
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcSet="/brand/nopaiseh-full-on-dark.svg"
+            />
+            <img
+              src="/brand/nopaiseh-full.svg"
+              alt=""
+              className="qj-wordmarkFull"
+              width={1397}
+              height={362}
+              decoding="async"
+            />
+          </picture>
           <span className="qj-visuallyHidden">{siteName || "nopaiseh"}</span>
         </h1>
         {idleHint ? (
