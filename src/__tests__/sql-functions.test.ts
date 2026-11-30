@@ -9,6 +9,10 @@ const SQL_FILES = [
     file: "supabase/tests/desk_passkey_cleanup.sql",
     ok: "OK desk_passkey_cleanup",
   },
+  {
+    file: "supabase/tests/agent_token_name_alias_dashboards.sql",
+    ok: "OK agent_token_name_alias_dashboards",
+  },
 ] as const;
 
 function canReachPostgres(url: string): boolean {
