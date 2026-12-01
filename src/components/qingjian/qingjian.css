@@ -2909,7 +2909,8 @@ details.k-det > summary h2 { margin: 0; }
 }
 
 /* —— 专员印章卡（方案 2） —— */
-/* Slot accents via data-accent (CSP: no inline style). Palette P3 高辨识. */
+/* Slot accents via data-accent (CSP: no inline style).
+   Palette option P3 (high distinguishability), sRGB hex — not display-p3. */
 .qj-sealCard,
 .qj-agentBanner {
   --qj-accent: #0369a2;

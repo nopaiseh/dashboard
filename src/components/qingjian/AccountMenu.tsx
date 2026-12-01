@@ -122,6 +122,9 @@ export function AccountMenu({
   }, [open]);
 
   function handleAddDevice() {
+    // Focus trigger before unmounting menu items so AddDevicePanel's
+    // prevFocus restore lands on the account button (not document.body).
+    triggerRef.current?.focus();
     setOpen(false);
     onAddDevice?.();
   }
