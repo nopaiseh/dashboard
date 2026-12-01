@@ -397,7 +397,7 @@ END;
 $$;
 
 -- Helper: expect XJ410
-CREATE TEMP FUNCTION expect_xj410(p_label text, p_sql text) RETURNS void
+CREATE FUNCTION pg_temp.expect_xj410(p_label text, p_sql text) RETURNS void
 LANGUAGE plpgsql AS $fn$
 DECLARE
   v_sqlstate text;
@@ -417,7 +417,7 @@ END;
 $fn$;
 
 -- Helper: expect any rejection (for writer-gated dashboard RPCs → XJ403)
-CREATE TEMP FUNCTION expect_rejected(p_label text, p_sql text) RETURNS void
+CREATE FUNCTION pg_temp.expect_rejected(p_label text, p_sql text) RETURNS void
 LANGUAGE plpgsql AS $fn$
 BEGIN
   BEGIN
@@ -497,7 +497,7 @@ SELECT pg_temp.expect_rejected(
     'text'::public.dashboard_block_type,
     0,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
-    'payload-old',
+    'v1:tok:tag:cipher-payload-old',
     NULL)$sql$
 );
 
@@ -511,7 +511,7 @@ SELECT pg_temp.expect_rejected(
     0,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
     'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
-    'payload-new',
+    'v1:tok:tag:cipher-payload-new',
     NULL)$sql$
 );
 
@@ -533,7 +533,7 @@ SELECT public.create_dashboard_block(
   0,
   'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
   'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
-  'seed-block',
+  'v1:tok:tag:cipher-seed-block',
   'k1'
 );
 
@@ -558,7 +558,7 @@ SELECT pg_temp.expect_rejected(
     false,
     0,
     true,
-    'patched-old',
+    'v1:tok:tag:cipher-patched-old',
     false,
     NULL)$sql$
 );
@@ -575,7 +575,7 @@ SELECT pg_temp.expect_rejected(
     false,
     0,
     true,
-    'patched-new',
+    'v1:tok:tag:cipher-patched-new',
     false,
     NULL)$sql$
 );
@@ -590,7 +590,7 @@ SELECT pg_temp.expect_rejected(
     'text'::public.dashboard_block_type,
     1,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
-    'upsert-old')$sql$
+    'v1:tok:tag:cipher-upsert-old')$sql$
 );
 
 -- New upsert (with p_token_id)
@@ -604,10 +604,12 @@ SELECT pg_temp.expect_rejected(
     1,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
     'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
-    'upsert-new')$sql$
+    'v1:tok:tag:cipher-upsert-new')$sql$
 );
 
--- unarchive clears archived_at but does not restore writers/tokens
+-- unarchive clears archived_at but does not restore writers/tokens.
+-- Archive a2 first so the active bot_id unique index allows a1 to return.
+SELECT public.archive_agent('a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2');
 SELECT public.unarchive_agent('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1');
 DO $$
 DECLARE
