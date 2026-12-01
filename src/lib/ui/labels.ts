@@ -80,6 +80,7 @@ export const ONE_BY_ONE_HINT = "一条一条批准";
 export const REGISTER_INVITE_ERROR = "链接无效或已过期，请重新申请";
 export const REGISTER_INVITE_SUCCESS = "注册成功，请使用通行密钥登录";
 export const ADD_DEVICE_ISSUE_ERROR = "无法生成链接，请重试";
+export const ADD_DEVICE_LABEL = "添加新设备";
 
 /** 账户菜单与闲置自动登出（前端文案） */
 export const ACCOUNT_MENU_LABEL = "账户";

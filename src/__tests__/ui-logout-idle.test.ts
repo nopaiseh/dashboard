@@ -32,6 +32,7 @@ import { LoginForm } from "@/components/qingjian/LoginForm";
 import { TopNav } from "@/components/qingjian/TopNav";
 import {
   ACCOUNT_MENU_LABEL,
+  ADD_DEVICE_LABEL,
   IDLE_CONTINUE_LABEL,
   IDLE_GOT_IT_LABEL,
   IDLE_LOGIN_HINT,
@@ -56,7 +57,7 @@ describe("AccountMenu keyboard helpers", () => {
     expect(isMenuToggleKey("Escape")).toBe(false);
   });
 
-  it("renders trigger aria and open menu logout item", () => {
+  it("renders trigger aria and open menu with add-device above logout", () => {
     const closed = renderToStaticMarkup(createElement(AccountMenu));
     expect(closed).toContain(`aria-label="${ACCOUNT_MENU_LABEL}"`);
     expect(closed).toContain('aria-haspopup="menu"');
@@ -68,13 +69,20 @@ describe("AccountMenu keyboard helpers", () => {
         initiallyOpen: true,
         disablePortal: true,
         onLogout: async () => true,
+        onAddDevice: () => undefined,
       }),
     );
     expect(open).toContain('aria-expanded="true"');
     expect(open).toContain('role="menu"');
     expect(open).toContain('role="menuitem"');
+    expect(open).toContain(ADD_DEVICE_LABEL);
     expect(open).toContain(LOGOUT_LABEL);
+    expect(open).toContain("qj-accountMenuSep");
+    expect(open).toContain('role="separator"');
     expect(open).toContain("qj-accountMenuLogout");
+    expect(open.indexOf(ADD_DEVICE_LABEL)).toBeLessThan(
+      open.indexOf(LOGOUT_LABEL),
+    );
   });
 
   it("shows logout failure status in menu", () => {
@@ -188,7 +196,7 @@ describe("TopNav account entry", () => {
     expect(html).toContain("qj-brandTrailing");
     expect(html).toContain("qj-accountBtn");
     expect(html).toContain(`aria-label="${ACCOUNT_MENU_LABEL}"`);
-    expect(html).toContain("添加新设备");
+    expect(html).not.toContain("qj-addDeviceTab");
   });
 });
 

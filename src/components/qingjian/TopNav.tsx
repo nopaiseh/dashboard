@@ -123,7 +123,7 @@ export function TopNav({
               {headerDate.weekday} · {headerDate.location}
             </span>
           </div>
-          <AccountMenu />
+          <AccountMenu onAddDevice={openAddDevice} />
         </div>
       </div>
       <nav className={`${"qj-tabs"} ${"qj-desktopTabs"}`} aria-label="栏目">
@@ -152,14 +152,6 @@ export function TopNav({
             </Link>
           );
         })}
-        <button
-          type="button"
-          className={`${"qj-tab"} ${"qj-tabSec"} ${"qj-desktopOnly"} ${"qj-addDeviceTab"}`}
-          aria-label="添加新设备"
-          onClick={openAddDevice}
-        >
-          添加新设备
-        </button>
         <div className={`${"qj-moreWrap"} ${"qj-mobileOnly"}`} ref={wrapRef}>
           <button
             ref={moreBtnRef}
@@ -196,15 +188,6 @@ export function TopNav({
                   </Link>
                 );
               })}
-              <button
-                type="button"
-                role="menuitem"
-                className={"qj-moreLink"}
-                aria-label="添加新设备"
-                onClick={openAddDevice}
-              >
-                添加新设备
-              </button>
             </div>
           ) : null}
         </div>

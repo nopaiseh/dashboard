@@ -1,35 +1,39 @@
 /**
- * Per-role accent colors derived from 青简 chart/ink tokens.
- * Used for seal cards / detail banners via data-role + CSS (no inline styles;
- * CSP style-src is nonce-only).
+ * Per-agent accent slot (1–8) for seal cards / detail banners via data-accent + CSS
+ * (no inline styles; CSP style-src is nonce-only).
+ *
+ * Slot = ((sort_order - 1) mod 8) + 1 when sort_order is set; otherwise a stable
+ * hash of agent id mapped into 1–8.
  */
 
-/** Stable data-role attribute values (ASCII) for CSS selectors. */
-export type AgentRoleAttr =
-  | "secretary"
-  | "fullstack"
-  | "review"
-  | "intel"
-  | "writing"
-  | "media"
-  | "health"
-  | "finance"
-  | "default";
+export type AgentAccentSlot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
-const AREA_TO_ATTR: Record<string, AgentRoleAttr> = {
-  秘书: "secretary",
-  全栈: "fullstack",
-  审查: "review",
-  情报: "intel",
-  写作: "writing",
-  媒体: "media",
-  健康: "health",
-  财务: "finance",
-};
+const ACCENT_COUNT = 8;
 
-export function agentRoleAttr(area: string | null | undefined): AgentRoleAttr {
-  const key = (area ?? "").trim();
-  return AREA_TO_ATTR[key] ?? "default";
+/** Stable positive hash of an id string → [0, ACCENT_COUNT). */
+function hashIdMod(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % ACCENT_COUNT;
+}
+
+/**
+ * Map agent sort_order / id to accent slot 1–8 for `data-accent`.
+ * Computed server-side (or at render) — never as inline style.
+ */
+export function agentAccentSlot(
+  sortOrder: number | null | undefined,
+  id: string,
+): AgentAccentSlot {
+  if (sortOrder != null && Number.isFinite(sortOrder)) {
+    const n = Math.trunc(sortOrder);
+    const mod = (((n - 1) % ACCENT_COUNT) + ACCENT_COUNT) % ACCENT_COUNT;
+    return (mod + 1) as AgentAccentSlot;
+  }
+  return (hashIdMod(id) + 1) as AgentAccentSlot;
 }
 
 /** One character for the seal avatar (last char of CJK name, else first). */
