@@ -38,6 +38,8 @@ export interface AgentRow {
   area: string;
   bot_id: string | null;
   created_at: string;
+  archived_at: string | null;
+  sort_order: number | null;
 }
 
 export interface DailySummaryRow {
@@ -68,12 +70,16 @@ export interface SisterCard {
   agent: AgentRow;
   summary: string;
   openCount: number;
+  pendingCount: number;
+  writableDashboardCount: number;
+  activeTokenCount: number;
 }
 
 const ITEM_COLUMNS =
   "id, kind, agent_id, project, title, body, options, due_at, source_url, status, content_hash, created_at, updated_at, last_activity_at, result_read_at";
 
-const AGENT_COLUMNS = "id, slug, name, area, bot_id, created_at";
+const AGENT_COLUMNS =
+  "id, slug, name, area, bot_id, created_at, archived_at, sort_order";
 
 
 const SUMMARY_COLUMNS = "date, content, generated_by, created_at";
@@ -390,25 +396,49 @@ export async function loadAgents(): Promise<AgentRow[]> {
   const { data, error } = await supabase
     .from("agents")
     .select(AGENT_COLUMNS)
+    .is("archived_at", null)
+    .order("sort_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
   assertNoError("failed to load agents", error, "agents");
-  return (data ?? []) as AgentRow[];
+  return ((data ?? []) as AgentRow[]).map((a) => ({
+    ...a,
+    archived_at: a.archived_at ?? null,
+    sort_order: a.sort_order ?? null,
+  }));
 }
 
 export async function loadSisterCards(): Promise<SisterCard[]> {
   await ensureSession();
   const supabase = getServiceClient();
-  const [agents, openRes] = await Promise.all([
+  const [agents, openRes, writersRes, tokensRes] = await Promise.all([
     loadAgents(),
     supabase
       .from("items")
       .select("agent_id, kind, last_activity_at")
       .eq("status", "open"),
+    supabase
+      .from("dashboard_writers")
+      .select("agent_id, category, agents!inner(archived_at)")
+      .is("agents.archived_at", null),
+    supabase
+      .from("agent_tokens")
+      .select("agent_id")
+      .is("revoked_at", null),
   ]);
   assertNoError(
     "failed to load open items for sister cards",
     openRes.error,
     "items",
+  );
+  assertNoError(
+    "failed to load dashboard writers for sister cards",
+    writersRes.error,
+    "dashboard_writers",
+  );
+  assertNoError(
+    "failed to load agent tokens for sister cards",
+    tokensRes.error,
+    "agent_tokens",
   );
 
   const openRows = (openRes.data ?? []) as Array<{
@@ -416,6 +446,17 @@ export async function loadSisterCards(): Promise<SisterCard[]> {
     kind: ItemKind;
     last_activity_at: string;
   }>;
+  const writerCount = new Map<string, number>();
+  for (const row of writersRes.data ?? []) {
+    writerCount.set(
+      row.agent_id,
+      (writerCount.get(row.agent_id) ?? 0) + 1,
+    );
+  }
+  const tokenCount = new Map<string, number>();
+  for (const row of tokensRes.data ?? []) {
+    tokenCount.set(row.agent_id, (tokenCount.get(row.agent_id) ?? 0) + 1);
+  }
 
   return agents.map((agent) => {
     const open = openRows.filter((i) => i.agent_id === agent.id);
@@ -440,6 +481,9 @@ export async function loadSisterCards(): Promise<SisterCard[]> {
     return {
       agent,
       openCount: open.length,
+      pendingCount: byKind.approval ?? 0,
+      writableDashboardCount: writerCount.get(agent.id) ?? 0,
+      activeTokenCount: tokenCount.get(agent.id) ?? 0,
       summary: parts.length ? parts.join(" · ") : "无未处理",
     };
   });

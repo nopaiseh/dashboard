@@ -306,24 +306,34 @@ describe("owner agent token APIs", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_ID, slug: "sister-01" },
+                    data: {
+                      id: AGENT_ID,
+                      slug: "sister-01",
+                      archived_at: null,
+                    },
                     error: null,
                   }),
                 }),
-                order: () =>
-                  Promise.resolve({
-                    data: [
-                      {
-                        id: AGENT_ID,
-                        slug: "sister-01",
-                        name: "甲",
-                        area: "a",
-                        bot_id: null,
-                        created_at: "2026-01-01T00:00:00.000Z",
-                      },
-                    ],
-                    error: null,
+                is: () => ({
+                  order: () => ({
+                    order: () =>
+                      Promise.resolve({
+                        data: [
+                          {
+                            id: AGENT_ID,
+                            slug: "sister-01",
+                            name: "甲",
+                            area: "a",
+                            bot_id: null,
+                            created_at: "2026-01-01T00:00:00.000Z",
+                            archived_at: null,
+                            sort_order: 1,
+                          },
+                        ],
+                        error: null,
+                      }),
                   }),
+                }),
               }),
             };
           }
@@ -332,6 +342,22 @@ describe("owner agent token APIs", () => {
               select: (cols: string) => {
                 void cols;
                 return {
+                  is: () => ({
+                    order: () =>
+                      Promise.resolve({
+                        data: [
+                          {
+                            id: TOKEN_ID,
+                            agent_id: AGENT_ID,
+                            name: "",
+                            alias: null,
+                            created_at: "2026-11-27T00:00:00.000Z",
+                            revoked_at: null,
+                          },
+                        ],
+                        error: null,
+                      }),
+                  }),
                   order: () =>
                     Promise.resolve({
                       data: [
@@ -454,40 +480,48 @@ describe("owner agent token APIs", () => {
           if (table === "agents") {
             return {
               select: () => ({
-                order: () =>
-                  Promise.resolve({
-                    data: [
-                      {
-                        id: AGENT_ID,
-                        slug: "sister-01",
-                        name: "甲",
-                        area: "a",
-                        bot_id: null,
-                        created_at: "2026-01-01T00:00:00.000Z",
-                      },
-                    ],
-                    error: null,
+                is: () => ({
+                  order: () => ({
+                    order: () =>
+                      Promise.resolve({
+                        data: [
+                          {
+                            id: AGENT_ID,
+                            slug: "sister-01",
+                            name: "甲",
+                            area: "a",
+                            bot_id: null,
+                            created_at: "2026-01-01T00:00:00.000Z",
+                            archived_at: null,
+                            sort_order: 1,
+                          },
+                        ],
+                        error: null,
+                      }),
                   }),
+                }),
               }),
             };
           }
           if (table === "agent_tokens") {
             return {
               select: () => ({
-                order: () =>
-                  Promise.resolve({
-                    data: [
-                      {
-                        id: TOKEN_ID,
-                        agent_id: AGENT_ID,
-                        name: "",
-                        alias: null,
-                        created_at: "2026-11-27T00:00:00.000Z",
-                        revoked_at: null,
-                      },
-                    ],
-                    error: null,
-                  }),
+                is: () => ({
+                  order: () =>
+                    Promise.resolve({
+                      data: [
+                        {
+                          id: TOKEN_ID,
+                          agent_id: AGENT_ID,
+                          name: "",
+                          alias: null,
+                          created_at: "2026-11-27T00:00:00.000Z",
+                          revoked_at: null,
+                        },
+                      ],
+                      error: null,
+                    }),
+                }),
               }),
             };
           }
@@ -559,7 +593,7 @@ describe("owner agent token APIs", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_ID, slug: "sister-01" },
+                    data: { id: AGENT_ID, slug: "sister-01", archived_at: null },
                     error: null,
                   }),
                 }),

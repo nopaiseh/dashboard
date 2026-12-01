@@ -184,6 +184,10 @@ export async function POST(request: Request) {
         ? String(parsed.data.category).trim().toLowerCase()
         : undefined,
     categoriesHash,
+    botId:
+      "bot_id" in parsed.data
+        ? ((parsed.data as { bot_id?: string | null }).bot_id ?? null)
+        : undefined,
   });
 
   return jsonOk({

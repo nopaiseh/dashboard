@@ -209,6 +209,36 @@ export const stepUpOptionsSchema = z.union([
   z
     .object({
       purpose: z.literal("step_up"),
+      action: z.literal("update_agent_bot_id"),
+      agent_id: z.string().uuid(),
+      /** Target bot_id (null/empty → clear). Bound into step-up JWT. */
+      bot_id: z.preprocess(
+        (v) => (typeof v === "string" ? v.trim() : v),
+        z.union([z.null(), z.literal(""), z.string().min(1).max(128)]),
+      ),
+    })
+    .strict()
+    .transform((v) => ({
+      ...v,
+      bot_id: v.bot_id === "" ? null : v.bot_id,
+    })),
+  z
+    .object({
+      purpose: z.literal("step_up"),
+      action: z.literal("archive_agent"),
+      agent_id: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      purpose: z.literal("step_up"),
+      action: z.literal("unarchive_agent"),
+      agent_id: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      purpose: z.literal("step_up"),
       action: z.literal("register_invite"),
     })
     .strict(),
@@ -243,14 +273,95 @@ const agentSlugSchema = z
 export const createAgentSchema = z
   .object({
     slug: agentSlugSchema,
-    name: z.string().min(1).max(100),
-    area: z.string().max(100).default(""),
-    bot_id: z.string().max(128).nullable().optional(),
+    name: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim() : v),
+      z.string().min(1).max(100),
+    ),
+    area: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim() : v),
+      z.string().max(100).default(""),
+    ),
+    bot_id: z.preprocess(
+      (v) => {
+        if (v === null || v === undefined) return v;
+        if (typeof v !== "string") return v;
+        const t = v.trim();
+        return t === "" ? null : t;
+      },
+      z.union([z.null(), z.string().min(1).max(128)]).optional(),
+    ),
     assertion: webauthnCredentialPayloadSchema,
     challenge_id: z.string().uuid(),
     binding: z.string().min(1).max(4096),
   })
   .strict();
+
+const agentBotIdSchema = z.preprocess(
+  (v) => {
+    if (v === null || v === undefined) return v;
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    return t === "" ? null : t;
+  },
+  z.union([z.null(), z.string().min(1).max(128)]),
+);
+
+const agentNameSchema = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim() : v),
+  z
+    .string()
+    .min(1, { message: "name must not be empty" })
+    .max(100),
+);
+
+/**
+ * PATCH /api/owner/agents/:id
+ * - name / area: session only (no passkey)
+ * - bot_id / archived: require passkey assertion + binding
+ * - slug is read-only after creation (rejected if present)
+ */
+export const patchAgentProfileSchema = z
+  .object({
+    name: agentNameSchema.optional(),
+    area: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim() : v),
+      z.string().max(100),
+    ).optional(),
+    bot_id: agentBotIdSchema.optional(),
+    archived: z.boolean().optional(),
+    assertion: webauthnCredentialPayloadSchema.optional(),
+    challenge_id: z.string().uuid().optional(),
+    binding: z.string().min(1).max(4096).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const hasMeta = v.name !== undefined || v.area !== undefined;
+    const hasBot = v.bot_id !== undefined;
+    const hasArchived = v.archived !== undefined;
+    if (!hasMeta && !hasBot && !hasArchived) {
+      ctx.addIssue({
+        code: "custom",
+        message: "at least one of name, area, bot_id, archived required",
+      });
+    }
+    // One gated field per request so step-up binding action stays unambiguous.
+    if (hasBot && hasArchived) {
+      ctx.addIssue({
+        code: "custom",
+        message: "bot_id and archived must be updated in separate requests",
+        path: ["archived"],
+      });
+    }
+    if (hasBot || hasArchived) {
+      if (!v.assertion || !v.challenge_id || !v.binding) {
+        ctx.addIssue({
+          code: "custom",
+          message: "passkey required for bot_id or archive changes",
+          path: ["assertion"],
+        });
+      }
+    }
+  });
 
 export const issueAgentTokenSchema = z
   .object({

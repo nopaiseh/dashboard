@@ -7,6 +7,8 @@ import {
 import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { planAgentPatch } from "@/lib/items-logic";
 import {
+  AGENT_ARCHIVED_MESSAGE,
+  isPgArchived,
   isPgConflict,
   isPgForbidden,
   isPgNotFound,
@@ -117,6 +119,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   });
 
   if (error) {
+    if (isPgArchived(error)) {
+      return jsonError(409, AGENT_ARCHIVED_MESSAGE);
+    }
     if (isPgConflict(error)) {
       return jsonError(409, "conflict");
     }

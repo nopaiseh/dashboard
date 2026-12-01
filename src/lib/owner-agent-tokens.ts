@@ -7,6 +7,10 @@ import {
 } from "@/lib/crypto/agent-token";
 import { hashAgentToken } from "@/lib/crypto";
 import { canonicalizeDashboardCategories } from "@/lib/dashboard/categories-hash";
+import {
+  AGENT_ARCHIVED_MESSAGE,
+  PG_ARCHIVED,
+} from "@/lib/pg-errors";
 import type {
   AgentTokenListItem,
   AgentWithTokens,
@@ -20,7 +24,11 @@ export function auditOwnerAgentToken(event: {
     | "revoke"
     | "create_agent"
     | "patch_token"
-    | "update_token_scopes";
+    | "update_token_scopes"
+    | "patch_agent"
+    | "patch_agent_bot_id"
+    | "archive_agent"
+    | "unarchive_agent";
   agent_slug: string;
   token_id?: string;
   credential_id?: string;
@@ -40,20 +48,27 @@ export function auditOwnerAgentToken(event: {
   );
 }
 
+const AGENT_LIST_COLUMNS =
+  "id, slug, name, area, bot_id, created_at, archived_at, sort_order";
+
 export async function listAgentsWithTokens(
   supabase: SupabaseClient,
 ): Promise<AgentWithTokens[]> {
   const { data: agents, error: agentsError } = await supabase
     .from("agents")
-    .select("id, slug, name, area, bot_id, created_at")
+    .select(AGENT_LIST_COLUMNS)
+    .is("archived_at", null)
+    .order("sort_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
   if (agentsError) {
     throw new Error("failed to load agents");
   }
 
+  // Owner UI hides revoked tokens entirely (no toggle).
   const { data: tokens, error: tokensError } = await supabase
     .from("agent_tokens")
     .select("id, agent_id, name, alias, created_at, revoked_at")
+    .is("revoked_at", null)
     .order("created_at", { ascending: false });
   if (tokensError) {
     throw new Error("failed to load agent tokens");
@@ -100,10 +115,79 @@ export async function listAgentsWithTokens(
     area: string;
     bot_id: string | null;
     created_at: string;
+    archived_at: string | null;
+    sort_order: number | null;
   }>).map((agent) => ({
     ...agent,
+    archived_at: agent.archived_at ?? null,
+    sort_order: agent.sort_order ?? null,
     tokens: byAgent.get(agent.id) ?? [],
   }));
+}
+
+/** Detail view: one agent by id (includes archived) with active tokens only. */
+export async function getAgentWithTokens(
+  supabase: SupabaseClient,
+  agentId: string,
+): Promise<AgentWithTokens | null> {
+  const { data: agent, error: agentsError } = await supabase
+    .from("agents")
+    .select(AGENT_LIST_COLUMNS)
+    .eq("id", agentId)
+    .maybeSingle();
+  if (agentsError) {
+    throw new Error("failed to load agent");
+  }
+  if (!agent) return null;
+
+  const { data: tokens, error: tokensError } = await supabase
+    .from("agent_tokens")
+    .select("id, agent_id, name, alias, created_at, revoked_at")
+    .eq("agent_id", agentId)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  if (tokensError) {
+    throw new Error("failed to load agent tokens");
+  }
+
+  const tokenIds = (tokens ?? []).map((t) => t.id as string);
+  const categoriesByToken = new Map<string, string[]>();
+  if (tokenIds.length > 0) {
+    const { data: scopes, error: scopesError } = await supabase
+      .from("agent_token_dashboards")
+      .select("token_id, category")
+      .in("token_id", tokenIds);
+    if (scopesError) {
+      throw new Error("failed to load agent token dashboards");
+    }
+    for (const row of scopes ?? []) {
+      const list = categoriesByToken.get(row.token_id) ?? [];
+      list.push(row.category);
+      categoriesByToken.set(row.token_id, list);
+    }
+  }
+
+  return {
+    id: agent.id,
+    slug: agent.slug,
+    name: agent.name,
+    area: agent.area,
+    bot_id: agent.bot_id,
+    created_at: agent.created_at,
+    archived_at: agent.archived_at ?? null,
+    sort_order: agent.sort_order ?? null,
+    tokens: (tokens ?? []).map((row) => ({
+      id: row.id,
+      id_suffix: agentTokenIdSuffix(row.id),
+      name: typeof row.name === "string" ? row.name : "",
+      alias: row.alias ?? null,
+      created_at: row.created_at,
+      revoked_at: row.revoked_at,
+      categories: canonicalizeDashboardCategories(
+        categoriesByToken.get(row.id) ?? [],
+      ),
+    })),
+  };
 }
 
 export async function createAgentRow(
@@ -118,6 +202,16 @@ export async function createAgentRow(
   | { ok: true; agent: AgentWithTokens }
   | { ok: false; status: number; error: string }
 > {
+  const { data: maxRow } = await supabase
+    .from("agents")
+    .select("sort_order")
+    .not("sort_order", "is", null)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const nextSort =
+    typeof maxRow?.sort_order === "number" ? maxRow.sort_order + 1 : 1;
+
   const { data, error } = await supabase
     .from("agents")
     .insert({
@@ -125,12 +219,16 @@ export async function createAgentRow(
       name: input.name,
       area: input.area,
       bot_id: input.bot_id,
+      sort_order: nextSort,
     })
-    .select("id, slug, name, area, bot_id, created_at")
+    .select(AGENT_LIST_COLUMNS)
     .single();
 
   if (error || !data) {
     if (error?.code === "23505") {
+      if (error.message?.includes("agents_active_bot_id")) {
+        return { ok: false, status: 409, error: "bot_id already in use" };
+      }
       return { ok: false, status: 409, error: "slug already exists" };
     }
     return { ok: false, status: 500, error: "failed to create agent" };
@@ -145,8 +243,172 @@ export async function createAgentRow(
       area: data.area,
       bot_id: data.bot_id,
       created_at: data.created_at,
+      archived_at: data.archived_at ?? null,
+      sort_order: data.sort_order ?? null,
       tokens: [],
     },
+  };
+}
+
+export async function patchAgentProfile(
+  supabase: SupabaseClient,
+  input: {
+    agentId: string;
+    name?: string;
+    area?: string;
+    bot_id?: string | null;
+    archived?: boolean;
+  },
+): Promise<
+  | {
+      ok: true;
+      agent: Omit<AgentWithTokens, "tokens">;
+      auditActions: Array<
+        "patch_agent" | "patch_agent_bot_id" | "archive_agent" | "unarchive_agent"
+      >;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const { data: existing, error: loadError } = await supabase
+    .from("agents")
+    .select(AGENT_LIST_COLUMNS)
+    .eq("id", input.agentId)
+    .maybeSingle();
+  if (loadError) {
+    return { ok: false, status: 500, error: "failed to load agent" };
+  }
+  if (!existing) {
+    return { ok: false, status: 404, error: "agent not found" };
+  }
+
+  const patch: {
+    name?: string;
+    area?: string;
+    bot_id?: string | null;
+  } = {};
+  const auditActions: Array<
+    "patch_agent" | "patch_agent_bot_id" | "archive_agent" | "unarchive_agent"
+  > = [];
+
+  if (input.name !== undefined && input.name !== existing.name) {
+    patch.name = input.name;
+  }
+  if (input.area !== undefined && input.area !== existing.area) {
+    patch.area = input.area;
+  }
+  if (input.bot_id !== undefined) {
+    const nextBot = input.bot_id;
+    const prevBot = existing.bot_id ?? null;
+    if (nextBot !== prevBot) {
+      patch.bot_id = nextBot;
+      auditActions.push("patch_agent_bot_id");
+    }
+  }
+
+  if (patch.name !== undefined || patch.area !== undefined) {
+    auditActions.push("patch_agent");
+  }
+
+  let archiveAction:
+    | "archive_agent"
+    | "unarchive_agent"
+    | null = null;
+  if (input.archived !== undefined) {
+    const currentlyArchived = existing.archived_at != null;
+    if (input.archived && !currentlyArchived) {
+      archiveAction = "archive_agent";
+    } else if (!input.archived && currentlyArchived) {
+      archiveAction = "unarchive_agent";
+    }
+  }
+
+  if (Object.keys(patch).length === 0 && archiveAction == null) {
+    return {
+      ok: true,
+      agent: {
+        id: existing.id,
+        slug: existing.slug,
+        name: existing.name,
+        area: existing.area,
+        bot_id: existing.bot_id,
+        created_at: existing.created_at,
+        archived_at: existing.archived_at ?? null,
+        sort_order: existing.sort_order ?? null,
+      },
+      auditActions: [],
+    };
+  }
+
+  // Profile fields (name/area/bot_id) via table update.
+  if (Object.keys(patch).length > 0) {
+    const { error: updateError } = await supabase
+      .from("agents")
+      .update(patch)
+      .eq("id", input.agentId);
+    if (updateError) {
+      if (updateError.code === "23505") {
+        if (updateError.message?.includes("agents_active_bot_id")) {
+          return { ok: false, status: 409, error: "bot_id already in use" };
+        }
+        return { ok: false, status: 409, error: "conflict" };
+      }
+      return { ok: false, status: 500, error: "failed to update agent" };
+    }
+  }
+
+  // Archive / unarchive via RPC (revokes tokens + clears writers atomically).
+  if (archiveAction) {
+    const { error: archiveError } = await supabase.rpc(archiveAction, {
+      p_agent_id: input.agentId,
+    });
+    if (archiveError) {
+      if (archiveError.code === "23505") {
+        if (archiveError.message?.includes("agents_active_bot_id")) {
+          return { ok: false, status: 409, error: "bot_id already in use" };
+        }
+        return { ok: false, status: 409, error: "conflict" };
+      }
+      if ((archiveError as { code?: string }).code === "XJ404") {
+        return { ok: false, status: 404, error: "agent not found" };
+      }
+      return {
+        ok: false,
+        status: 500,
+        error:
+          archiveAction === "archive_agent"
+            ? "failed to archive agent"
+            : "failed to unarchive agent",
+      };
+    }
+    auditActions.push(archiveAction);
+  }
+
+  const { data: updated, error: reloadError } = await supabase
+    .from("agents")
+    .select(AGENT_LIST_COLUMNS)
+    .eq("id", input.agentId)
+    .maybeSingle();
+
+  if (reloadError) {
+    return { ok: false, status: 500, error: "failed to load agent" };
+  }
+  if (!updated) {
+    return { ok: false, status: 404, error: "agent not found" };
+  }
+
+  return {
+    ok: true,
+    agent: {
+      id: updated.id,
+      slug: updated.slug,
+      name: updated.name,
+      area: updated.area,
+      bot_id: updated.bot_id,
+      created_at: updated.created_at,
+      archived_at: updated.archived_at ?? null,
+      sort_order: updated.sort_order ?? null,
+    },
+    auditActions,
   };
 }
 
@@ -170,7 +432,7 @@ export async function issueAgentToken(
 > {
   const { data: agent, error: agentError } = await supabase
     .from("agents")
-    .select("id, slug")
+    .select("id, slug, archived_at")
     .eq("id", input.agentId)
     .maybeSingle();
   if (agentError) {
@@ -178,6 +440,9 @@ export async function issueAgentToken(
   }
   if (!agent) {
     return { ok: false, status: 404, error: "agent not found" };
+  }
+  if (agent.archived_at) {
+    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
   }
 
   const categories = canonicalizeDashboardCategories(input.categories ?? []);
@@ -198,6 +463,9 @@ export async function issueAgentToken(
       const code = (rpcError as { code?: string }).code;
       if (code === "XJ404") {
         return { ok: false, status: 404, error: "agent not found" };
+      }
+      if (code === PG_ARCHIVED) {
+        return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
       }
       if (code === "XJ400") {
         return { ok: false, status: 400, error: "invalid categories" };
@@ -421,6 +689,9 @@ export async function replaceAgentTokenDashboards(
     const code = (rpcError as { code?: string }).code;
     if (code === "XJ404") {
       return { ok: false, status: 404, error: "token not found" };
+    }
+    if (code === PG_ARCHIVED) {
+      return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
     }
     if (code === "XJ409") {
       return { ok: false, status: 409, error: "token already revoked" };

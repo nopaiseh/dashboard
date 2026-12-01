@@ -45,6 +45,8 @@ const SAMPLE_AGENTS: AgentWithTokens[] = [
     area: "财务",
     bot_id: null,
     created_at: "2026-01-01T00:00:00.000Z",
+    archived_at: null,
+    sort_order: 1,
     tokens: [
       {
         id: "tok-a",
@@ -64,6 +66,8 @@ const SAMPLE_AGENTS: AgentWithTokens[] = [
     area: "行程",
     bot_id: null,
     created_at: "2026-01-01T00:00:00.000Z",
+    archived_at: null,
+    sort_order: 2,
     tokens: [
       {
         id: "tok-b",
@@ -162,12 +166,12 @@ describe("AgentTokensPanel single-agent filter", () => {
       }),
     );
     expect(html).toContain("aaaa");
-    expect(html).toContain("alpha");
+    expect(html).toContain("签发新令牌");
     expect(html).not.toContain("bbbb");
     expect(html).not.toContain("乙专员");
     expect(html).not.toContain("新增专员");
     expect(html).not.toContain("姐妹");
-    expect(html).toContain("该专员旧令牌");
+    expect(html).toContain("同时吊销旧令牌");
   });
 
   it("lists all agents when agentId is omitted", () => {

@@ -1379,6 +1379,23 @@
   gap: 0.65rem;
 }
 
+.qj-sealGrid {
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+}
+
+@media (min-width: 640px) {
+  .qj-sealGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .qj-sealGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .qj-pageTabs {
   padding: 0;
   margin: 0 0 1rem;
@@ -2893,5 +2910,390 @@ details.k-det > summary h2 { margin: 0; }
   .k-travelEmergencyList li {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* —— 专员印章卡（方案 2） —— */
+/* Role accents via data-role (CSP: no inline style). */
+.qj-sealCard,
+.qj-agentBanner {
+  --qj-role-accent: var(--qj-green);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-green-soft);
+}
+.qj-sealCard[data-role="secretary"],
+.qj-agentBanner[data-role="secretary"] {
+  --qj-role-accent: var(--qj-chart-forest);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-green-soft);
+}
+.qj-sealCard[data-role="fullstack"],
+.qj-agentBanner[data-role="fullstack"] {
+  --qj-role-accent: var(--qj-chart-slate);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-chip-info-bg);
+}
+.qj-sealCard[data-role="review"],
+.qj-agentBanner[data-role="review"] {
+  --qj-role-accent: var(--qj-chart-deep);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-green-mid);
+}
+.qj-sealCard[data-role="intel"],
+.qj-agentBanner[data-role="intel"] {
+  --qj-role-accent: var(--qj-chart-mint);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-green-soft);
+}
+.qj-sealCard[data-role="writing"],
+.qj-agentBanner[data-role="writing"] {
+  --qj-role-accent: var(--qj-chart-tea);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-warn-bg);
+}
+.qj-sealCard[data-role="media"],
+.qj-agentBanner[data-role="media"] {
+  --qj-role-accent: var(--qj-chart-proj);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-warn-bg);
+}
+.qj-sealCard[data-role="health"],
+.qj-agentBanner[data-role="health"] {
+  --qj-role-accent: var(--qj-green);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-chip-ok-bg);
+}
+.qj-sealCard[data-role="finance"],
+.qj-agentBanner[data-role="finance"] {
+  --qj-role-accent: var(--qj-green-deep);
+  --qj-role-on-accent: var(--qj-on-green);
+  --qj-role-soft: var(--qj-green-soft);
+}
+
+.qj-sealCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-height: 100%;
+  padding: 1rem 1rem 0.9rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius);
+  box-shadow: var(--qj-shadow);
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.qj-sealCard:hover {
+  border-color: color-mix(in srgb, var(--qj-role-accent) 45%, var(--qj-line));
+  box-shadow: 0 4px 14px rgb(0 0 0 / 6%);
+  transform: translateY(-1px);
+}
+
+.qj-sealCard:focus-visible {
+  outline: 2px solid var(--qj-role-accent);
+  outline-offset: 2px;
+}
+
+.qj-sealCardAccent {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--qj-role-accent);
+}
+
+.qj-sealAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0.35rem 0 0.45rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--qj-role-accent);
+  background: var(--qj-role-soft);
+  color: var(--qj-role-accent);
+  font-family: var(--qj-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.qj-sealAvatarLg {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.45rem;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.qj-sealName {
+  margin: 0;
+  font-family: var(--qj-font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--qj-ink);
+  letter-spacing: 0.02em;
+}
+
+.qj-sealRole {
+  margin: 0.1rem 0 0;
+  color: var(--qj-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.qj-sealSlug {
+  margin: 0.05rem 0 0.55rem;
+  color: var(--qj-ink-muted);
+  font-size: 0.75rem;
+}
+
+.qj-sealStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+  margin: 0.15rem 0 0;
+  padding: 0.55rem 0 0;
+  border-top: 1px solid var(--qj-line);
+}
+
+.qj-sealStat {
+  margin: 0;
+  text-align: center;
+}
+
+.qj-sealStat dt {
+  margin: 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.6875rem;
+}
+
+.qj-sealStat dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--qj-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.qj-sealStatHot dd {
+  color: var(--qj-warn-ink);
+}
+
+.qj-createAgent {
+  margin-top: 1.5rem;
+  padding: 0.85rem 1rem 1rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius);
+}
+
+.qj-createAgentToggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--qj-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.qj-createAgentToggle:focus-visible {
+  outline: 2px solid var(--qj-green);
+  outline-offset: 2px;
+}
+
+.qj-createAgentPanel {
+  margin-top: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--qj-line);
+}
+
+.qj-agentBanner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1.1rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--qj-radius);
+  border: 1px solid color-mix(in srgb, var(--qj-role-accent) 35%, var(--qj-line));
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--qj-role-accent) 14%, var(--qj-surface)) 0%,
+      var(--qj-surface) 55%
+    );
+}
+
+.qj-agentBannerText {
+  min-width: 0;
+  flex: 1;
+}
+
+.qj-agentBannerName {
+  margin: 0;
+  font-family: var(--qj-font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--qj-ink);
+}
+
+.qj-agentBannerRole {
+  margin: 0.2rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--qj-role-accent);
+}
+
+.qj-agentBannerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.qj-agentBannerBot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.qj-agentBannerBot code {
+  font-size: 0.8125rem;
+  word-break: break-all;
+}
+
+.qj-agentTokensTab {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.qj-agentProfile,
+.qj-keyCard,
+.qj-issueCard {
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius);
+  padding: 1rem 1.05rem;
+  box-shadow: var(--qj-shadow);
+}
+
+.qj-agentProfileTitle,
+.qj-keyCardTitle {
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.qj-agentProfileForm,
+.qj-agentProfileGated {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.qj-agentProfileGated {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--qj-line);
+}
+
+.qj-keyCardList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.qj-keyCardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.qj-keyCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin: 0.25rem 0 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.qj-tokenMetaGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .qj-tokenMetaGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.qj-tokenMetaForm {
+  width: 100%;
+  max-width: none;
+}
+
+.qj-btnNowrap {
+  white-space: nowrap;
+}
+
+.qj-btnNowrap .qj-btnRow {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.qj-actionsWrap {
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.qj-tokenAgentBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+@media (max-width: 390px) {
+  .qj-sealStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .qj-agentBanner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .qj-keyCardHead {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

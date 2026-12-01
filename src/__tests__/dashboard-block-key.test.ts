@@ -267,12 +267,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -358,12 +360,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -457,12 +461,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -568,12 +574,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -691,12 +699,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -799,12 +809,14 @@ function cpfSection() {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),

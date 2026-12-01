@@ -56,7 +56,9 @@ function CategoryChecklist({
 }) {
   if (available.length === 0) {
     return (
-      <p className={"qj-listHint"}>该专员尚无看板写入人分类，签发后令牌无法写看板。</p>
+      <p className={"qj-listHint"}>
+        该专员尚无看板写入人分类，签发后令牌无法写看板。
+      </p>
     );
   }
   return (
@@ -76,7 +78,9 @@ function CategoryChecklist({
                   if (checked) {
                     onChange(selected.filter((c) => c !== cat));
                   } else {
-                    onChange([...selected, cat].sort((a, b) => a.localeCompare(b)));
+                    onChange(
+                      [...selected, cat].sort((a, b) => a.localeCompare(b)),
+                    );
                   }
                 }}
               />
@@ -133,42 +137,44 @@ function TokenMetaEditor({
 
   return (
     <form className={"qj-form qj-tokenMetaForm"} onSubmit={onSubmit}>
-      <div className={"qj-field"}>
-        <label htmlFor={nameId} className={"qj-label"}>
-          名称
-        </label>
-        <input
-          id={nameId}
-          className={"qj-input"}
-          value={name}
-          maxLength={64}
-          disabled={disabled || pending}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="可选显示名"
-        />
-      </div>
-      <div className={"qj-field"}>
-        <label htmlFor={aliasId} className={"qj-label"}>
-          alias（小写 kebab-case，2–32）
-        </label>
-        <input
-          id={aliasId}
-          className={"qj-input"}
-          value={alias}
-          maxLength={32}
-          disabled={disabled || pending}
-          onChange={(e) => setAlias(e.target.value)}
-          placeholder="可选，如 bank-writer"
-          pattern="^([a-z0-9]+(?:-[a-z0-9]+)*)?$"
-        />
+      <div className={"qj-tokenMetaGrid"}>
+        <div className={"qj-field"}>
+          <label htmlFor={nameId} className={"qj-label"}>
+            名称
+          </label>
+          <input
+            id={nameId}
+            className={"qj-input"}
+            value={name}
+            maxLength={64}
+            disabled={disabled || pending}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="可选显示名"
+          />
+        </div>
+        <div className={"qj-field"}>
+          <label htmlFor={aliasId} className={"qj-label"}>
+            alias
+          </label>
+          <input
+            id={aliasId}
+            className={"qj-input"}
+            value={alias}
+            maxLength={32}
+            disabled={disabled || pending}
+            onChange={(e) => setAlias(e.target.value)}
+            placeholder="kebab-case，2–32"
+            pattern="^([a-z0-9]+(?:-[a-z0-9]+)*)?$"
+          />
+        </div>
       </div>
       <div className={"qj-actions"}>
         <button
           type="submit"
-          className={"qj-btn"}
+          className={`${"qj-btn"} ${"qj-btnNowrap"}`}
           disabled={disabled || pending}
         >
-          <span className={"qj-btnRow"}>保存名称 / alias</span>
+          <span className={"qj-btnRow"}>保存名称与 alias</span>
         </button>
       </div>
     </form>
@@ -229,7 +235,7 @@ function TokenScopesEditor({
       <div className={"qj-actions"}>
         <button
           type="button"
-          className={"qj-btn"}
+          className={`${"qj-btn"} ${"qj-btnNowrap"}`}
           disabled={disabled || pending}
           onClick={onSave}
         >
@@ -337,11 +343,11 @@ export function AgentTokensPanel({
   }
 
   return (
-    <div>
+    <div className={"qj-tokenPanel"}>
       <p className={"qj-listHint"}>
         发令牌 / 吊销 / 改看板权限均需重新验证通行密钥。改名称与 alias
         不需通行密钥。明文令牌只显示一次。有效写入权限 = 专员 writers ∩
-        令牌白名单。
+        令牌白名单。已吊销令牌不展示。
       </p>
 
       {error ? (
@@ -351,7 +357,7 @@ export function AgentTokensPanel({
       ) : null}
 
       {issuedToken ? (
-        <div className={`${"qj-banner"}`} role="status">
+        <div className={`${"qj-banner"} ${"qj-keyCard"}`} role="status">
           <p>
             已为 <b>{issuedToken.agentSlug}</b> 签发令牌（…{issuedToken.idSuffix}
             ）。关闭后无法再看。
@@ -389,117 +395,103 @@ export function AgentTokensPanel({
         </div>
       ) : null}
 
-      <label className={"qj-field"}>
-        <span className={"qj-label"}>
-          <input
-            type="checkbox"
-            checked={revokePrevious}
-            onChange={(e) => setRevokePrevious(e.target.checked)}
-            disabled={pending}
-          />{" "}
-          发新令牌时同时吊销该专员旧令牌（默认开启）
-        </span>
-      </label>
-
-      <CategoryChecklist
-        available={writerCategories}
-        selected={issueCategories}
-        onChange={setIssueCategories}
-        disabled={pending}
-        name="issue-cats"
-      />
-
       {agents.length === 0 ? (
         <p className={"qj-empty"}>暂无专员令牌资料</p>
       ) : (
-        <ul className={"qj-list"}>
-          {agents.map((agent) => (
-            <li key={agent.id} className={"qj-item"}>
-              {!agentId ? (
-                <div className={"qj-itemHead"}>
-                  <span className={"qj-itemTitle"}>
-                    {agent.name}{" "}
-                    <span className={"qj-role"}>({agent.slug})</span>
-                  </span>
-                </div>
-              ) : (
-                <div className={"qj-itemFoot"}>
-                  <span className={"qj-role"}>{agent.slug}</span>
-                  {agent.area ? <span>{agent.area}</span> : null}
-                  {agent.bot_id ? <span>bot: {agent.bot_id}</span> : null}
-                </div>
-              )}
-              {!agentId ? (
-                <div className={"qj-itemFoot"}>
-                  <span>{agent.area || "—"}</span>
-                  {agent.bot_id ? <span>bot: {agent.bot_id}</span> : null}
-                </div>
-              ) : null}
-              {agent.tokens.length === 0 ? (
-                <p className={"qj-listHint"}>尚无令牌</p>
-              ) : (
-                <ul className={"qj-tokenList"}>
-                  {agent.tokens.map((t) => (
-                    <li key={t.id} className={"qj-tokenRow"}>
-                      <div className={"qj-tokenRowHead"}>
-                        <span>
-                          {t.name ? (
-                            <>
-                              <b>{t.name}</b>{" "}
-                            </>
-                          ) : null}
+        agents.map((agent) => (
+          <div key={agent.id} className={"qj-tokenAgentBlock"}>
+            {!agentId ? (
+              <div className={"qj-itemHead"}>
+                <span className={"qj-itemTitle"}>
+                  {agent.name}{" "}
+                  <span className={"qj-role"}>({agent.slug})</span>
+                </span>
+              </div>
+            ) : null}
+
+            {agent.tokens.length === 0 ? (
+              <p className={"qj-listHint"}>尚无有效令牌</p>
+            ) : (
+              <ul className={"qj-keyCardList"}>
+                {agent.tokens.map((t) => (
+                  <li key={t.id} className={"qj-keyCard"}>
+                    <div className={"qj-keyCardHead"}>
+                      <div>
+                        <p className={"qj-keyCardTitle"}>
+                          {t.name || "未命名令牌"}
+                        </p>
+                        <p className={"qj-keyCardMeta"}>
                           {t.alias ? (
                             <span className={"qj-role"}>@{t.alias}</span>
-                          ) : null}{" "}
-                          …{t.id_suffix} · 创建 {formatWhen(t.created_at)} ·{" "}
-                          {t.revoked_at
-                            ? `已吊销 ${formatWhen(t.revoked_at)}`
-                            : "有效"}
+                          ) : (
+                            <span className={"qj-role"}>无 alias</span>
+                          )}
+                          <span>…{t.id_suffix}</span>
+                          <span>创建 {formatWhen(t.created_at)}</span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`${"qj-btn"} ${"qj-btnDanger"} ${"qj-btnNowrap"}`}
+                        disabled={pending}
+                        onClick={() => onRevoke(agent.id, t.id)}
+                      >
+                        <span className={"qj-btnRow"}>
+                          <FingerprintIcon />
+                          吊销
                         </span>
-                        {!t.revoked_at ? (
-                          <button
-                            type="button"
-                            className={`${"qj-btn"} ${"qj-btnDanger"} ${"qj-btnCompact"}`}
-                            disabled={pending}
-                            onClick={() => onRevoke(agent.id, t.id)}
-                          >
-                            <span className={"qj-btnRow"}>
-                              <FingerprintIcon />
-                              吊销
-                            </span>
-                          </button>
-                        ) : null}
-                      </div>
-                      <div className={"qj-tokenRowMeta"}>
-                        <CategoryChips categories={t.categories} />
-                      </div>
-                      {!t.revoked_at ? (
-                        <>
-                          <TokenMetaEditor
-                            agentId={agent.id}
-                            token={t}
-                            disabled={pending}
-                            onSaved={refresh}
-                            onError={(msg) => setError(msg || null)}
-                          />
-                          <TokenScopesEditor
-                            agentId={agent.id}
-                            token={t}
-                            writerCategories={writerCategories}
-                            disabled={pending}
-                            onSaved={refresh}
-                            onError={(msg) => setError(msg || null)}
-                          />
-                        </>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
+                      </button>
+                    </div>
+                    <div className={"qj-tokenRowMeta"}>
+                      <CategoryChips categories={t.categories} />
+                    </div>
+                    <TokenMetaEditor
+                      agentId={agent.id}
+                      token={t}
+                      disabled={pending}
+                      onSaved={refresh}
+                      onError={(msg) => setError(msg || null)}
+                    />
+                    <TokenScopesEditor
+                      agentId={agent.id}
+                      token={t}
+                      writerCategories={writerCategories}
+                      disabled={pending}
+                      onSaved={refresh}
+                      onError={(msg) => setError(msg || null)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <section
+              className={"qj-keyCard qj-issueCard"}
+              aria-labelledby={`issue-title-${agent.id}`}
+            >
+              <h3 id={`issue-title-${agent.id}`} className={"qj-keyCardTitle"}>
+                签发新令牌
+              </h3>
+              <label className={"qj-tokenCatOption"}>
+                <input
+                  type="checkbox"
+                  checked={revokePrevious}
+                  onChange={(e) => setRevokePrevious(e.target.checked)}
+                  disabled={pending}
+                />
+                <span>同时吊销旧令牌</span>
+              </label>
+              <CategoryChecklist
+                available={writerCategories}
+                selected={issueCategories}
+                onChange={setIssueCategories}
+                disabled={pending}
+                name={`issue-cats-${agent.id}`}
+              />
               <div className={"qj-actions"}>
                 <button
                   type="button"
-                  className={"qj-btn"}
+                  className={`${"qj-btn"} ${"qj-btnNowrap"}`}
                   disabled={pending}
                   onClick={() => onIssue(agent.id)}
                 >
@@ -510,9 +502,9 @@ export function AgentTokensPanel({
                   <span className={"qj-btnHint"}>需通行密钥确认</span>
                 </button>
               </div>
-            </li>
-          ))}
-        </ul>
+            </section>
+          </div>
+        ))
       )}
     </div>
   );

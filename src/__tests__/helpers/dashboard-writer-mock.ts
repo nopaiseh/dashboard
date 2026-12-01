@@ -4,29 +4,46 @@
  * @param writerByCategory map of category → agent id or list of agent ids.
  *   null / missing → no writers (assert → 403).
  */
+function maybeSingleForWriter(
+  writerByCategory: Record<string, string | readonly string[] | null>,
+  category: string,
+  agentId: string,
+) {
+  return async () => {
+    const key = String(category).trim().toLowerCase();
+    const writers = writerByCategory[key];
+    if (writers === undefined || writers === null) {
+      return { data: null, error: null };
+    }
+    const list = Array.isArray(writers) ? writers : [writers];
+    if (!list.includes(agentId)) {
+      return { data: null, error: null };
+    }
+    return {
+      data: { agent_id: agentId, category: key },
+      error: null,
+    };
+  };
+}
+
 export function mockDashboardWritersFrom(
   writerByCategory: Record<string, string | readonly string[] | null>,
 ) {
   return {
     select: () => ({
       eq: (_col: string, category: string) => ({
-        eq: (_col2: string, agentId: string) => ({
-          maybeSingle: async () => {
-            const key = String(category).trim().toLowerCase();
-            const writers = writerByCategory[key];
-            if (writers === undefined || writers === null) {
-              return { data: null, error: null };
-            }
-            const list = Array.isArray(writers) ? writers : [writers];
-            if (!list.includes(agentId)) {
-              return { data: null, error: null };
-            }
-            return {
-              data: { agent_id: agentId, category: key },
-              error: null,
-            };
-          },
-        }),
+        eq: (_col2: string, agentId: string) => {
+          const maybeSingle = maybeSingleForWriter(
+            writerByCategory,
+            category,
+            agentId,
+          );
+          // Support optional `.is("agents.archived_at", null)` before maybeSingle.
+          return {
+            is: () => ({ maybeSingle }),
+            maybeSingle,
+          };
+        },
       }),
     }),
   };
@@ -37,14 +54,18 @@ export function mockWritersAllowing(...agentIds: string[]) {
   return {
     select: () => ({
       eq: () => ({
-        eq: (_col: string, agentId: string) => ({
-          maybeSingle: async () => {
+        eq: (_col: string, agentId: string) => {
+          const maybeSingle = async () => {
             if (!agentIds.includes(agentId)) {
               return { data: null, error: null };
             }
             return { data: { agent_id: agentId }, error: null };
-          },
-        }),
+          };
+          return {
+            is: () => ({ maybeSingle }),
+            maybeSingle,
+          };
+        },
       }),
     }),
   };

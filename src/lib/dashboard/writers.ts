@@ -8,6 +8,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeDashboardCategory } from "@/lib/dashboard/category";
+import { AGENT_ARCHIVED_MESSAGE } from "@/lib/pg-errors";
 
 export type DashboardWriterRow = {
   category: string;
@@ -34,9 +35,10 @@ export async function assertAgentIsCategoryWriter(
 
   const { data, error } = await supabase
     .from("dashboard_writers")
-    .select("agent_id")
+    .select("agent_id, agents!inner(archived_at)")
     .eq("category", needle)
     .eq("agent_id", agentId)
+    .is("agents.archived_at", null)
     .maybeSingle();
 
   if (error) {
@@ -92,9 +94,11 @@ export async function listDashboardWriters(
   supabase: SupabaseClient,
   options?: { category?: string },
 ): Promise<DashboardWriterRow[]> {
+  // Hide archived agents from writer lists / pickers.
   let query = supabase
     .from("dashboard_writers")
-    .select("category, agent_id, created_at")
+    .select("category, agent_id, created_at, agents!inner(archived_at)")
+    .is("agents.archived_at", null)
     .order("category", { ascending: true })
     .order("agent_id", { ascending: true });
 
@@ -108,7 +112,11 @@ export async function listDashboardWriters(
   if (error) {
     throw new Error("failed to load dashboard writers");
   }
-  return (data ?? []) as DashboardWriterRow[];
+  return ((data ?? []) as Array<DashboardWriterRow>).map((row) => ({
+    category: row.category,
+    agent_id: row.agent_id,
+    created_at: row.created_at,
+  }));
 }
 
 export async function addDashboardWriter(
@@ -125,7 +133,7 @@ export async function addDashboardWriter(
 
   const { data: agent, error: agentError } = await supabase
     .from("agents")
-    .select("id")
+    .select("id, archived_at")
     .eq("id", input.agentId)
     .maybeSingle();
   if (agentError) {
@@ -133,6 +141,9 @@ export async function addDashboardWriter(
   }
   if (!agent) {
     return { ok: false, status: 404, error: "agent not found" };
+  }
+  if (agent.archived_at != null) {
+    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
   }
 
   const { data, error } = await supabase

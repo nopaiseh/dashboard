@@ -254,12 +254,14 @@ describe("dashboard route review fixes", () => {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -333,12 +335,14 @@ describe("dashboard route review fixes", () => {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -429,12 +433,14 @@ describe("dashboard route review fixes", () => {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
@@ -529,12 +535,14 @@ describe("dashboard route review fixes", () => {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),

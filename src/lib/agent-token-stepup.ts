@@ -15,6 +15,9 @@ export type AgentTokenStepUpAction =
   | "add_dashboard_writer"
   | "remove_dashboard_writer"
   | "update_agent_token_scopes"
+  | "update_agent_bot_id"
+  | "archive_agent"
+  | "unarchive_agent"
   | "register_invite";
 
 export interface AgentTokenStepUpBinding {
@@ -29,6 +32,11 @@ export interface AgentTokenStepUpBinding {
    * (empty list → hash of empty string). Bound for issue / update scopes.
    */
   categoriesHash?: string;
+  /**
+   * Target bot_id for update_agent_bot_id (null = clear). Bound into JWT
+   * as claim bot_id (empty string when null).
+   */
+  botId?: string | null;
 }
 
 /**
@@ -56,6 +64,9 @@ export async function createAgentTokenStepUpBinding(
   if (input.tokenId) claims.token_id = input.tokenId;
   if (input.category) claims.category = input.category;
   if (input.categoriesHash) claims.categories_hash = input.categoriesHash;
+  if (input.botId !== undefined) {
+    claims.bot_id = input.botId ?? "";
+  }
 
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
@@ -96,6 +107,7 @@ export async function verifyAgentTokenStepUpBinding(
     const category = (payload as { category?: string }).category;
     const categoriesHash = (payload as { categories_hash?: string })
       .categories_hash;
+    const botId = (payload as { bot_id?: string }).bot_id;
     if ((expected.agentId ?? undefined) !== (agentId ?? undefined)) {
       return false;
     }
@@ -108,6 +120,14 @@ export async function verifyAgentTokenStepUpBinding(
     if (
       (expected.categoriesHash ?? undefined) !== (categoriesHash ?? undefined)
     ) {
+      return false;
+    }
+    if (expected.botId !== undefined) {
+      const expectedBot = expected.botId ?? "";
+      if ((botId ?? undefined) !== expectedBot) {
+        return false;
+      }
+    } else if (botId !== undefined) {
       return false;
     }
     return true;
