@@ -330,7 +330,8 @@ WHERE id = 'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5';
 INSERT INTO public.dashboard_writers (category, agent_id)
 VALUES ('travel', 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3');
 INSERT INTO public.agent_token_dashboards (token_id, category)
-VALUES ('a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5', 'travel');
+VALUES ('a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5', 'travel')
+ON CONFLICT (token_id, category) DO NOTHING;
 
 INSERT INTO public.dashboard_sections (id, category, sort_order, agent_id)
 VALUES (
