@@ -64,6 +64,7 @@ function mockSupabase(options: {
     agent_id: string;
     token_hash: string;
     revoked_at: string | null;
+    agents?: { archived_at: string | null };
   } | null;
   tokenLookupError?: unknown;
   trackLookups?: { count: number };
@@ -83,16 +84,22 @@ function mockSupabase(options: {
       if (options.trackLookups) {
         options.trackLookups.count += 1;
       }
+      const row =
+        options.tokenLookupError !== undefined
+          ? null
+          : options.tokenRow === undefined
+            ? null
+            : options.tokenRow === null
+              ? null
+              : {
+                  ...options.tokenRow,
+                  agents: options.tokenRow.agents ?? { archived_at: null },
+                };
       return {
         select: () => ({
           eq: () => ({
             maybeSingle: async () => ({
-              data:
-                options.tokenLookupError !== undefined
-                  ? null
-                  : options.tokenRow === undefined
-                    ? null
-                    : options.tokenRow,
+              data: row,
               error: options.tokenLookupError ?? null,
             }),
           }),
@@ -155,6 +162,44 @@ function createWindowedRpcMock() {
     };
   };
 }
+
+describe("resolveAgentFromRequest rejects archived agents", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useRealTimers();
+  });
+
+  it("treats tokens of archived agents as invalid", async () => {
+    const raw = generateAgentBearerToken();
+    const tokenHash = hashAgentToken(raw);
+    const { supabase } = mockSupabase({
+      rpcImpl: async () => ({
+        data: {
+          allowed: true,
+          remaining: 99,
+          retry_after_seconds: 60,
+        },
+        error: null,
+      }),
+      tokenRow: {
+        id: "tok-archived",
+        agent_id: "agent-archived",
+        token_hash: tokenHash,
+        revoked_at: null,
+        agents: { archived_at: "2026-12-01T00:00:00.000Z" },
+      },
+    });
+    const { resolveAgentFromRequest } = await import("@/lib/agent-service");
+    const result = await resolveAgentFromRequest(
+      supabase as never,
+      `Bearer ${raw}`,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.status).toBe(401);
+    }
+  });
+});
 
 describe("resolveAgentFromRequest DB rate limit", () => {
   beforeEach(async () => {

@@ -244,10 +244,10 @@ export async function resolveAgentFromRequest(
   }
 
   // One token-table lookup before rate limiting (avoids per-hash bucket explosion
-  // from invalid / scanned tokens).
+  // from invalid / scanned tokens). Join agents so archived owners are rejected.
   const { data, error } = await supabase
     .from("agent_tokens")
-    .select("id, agent_id, token_hash, revoked_at")
+    .select("id, agent_id, token_hash, revoked_at, agents!inner(archived_at)")
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
@@ -255,7 +255,35 @@ export async function resolveAgentFromRequest(
     return { ok: false, status: 500, error: "token lookup failed" };
   }
 
-  const agent = data ? authenticateAgentToken(raw, [data]) : null;
+  // Fail closed: only a plain object with archived_at === null is active.
+  // Arrays / missing / unexpected shapes → reject (treat as invalid token).
+  const agentsJoin = data
+    ? (
+        data as {
+          agents?:
+            | { archived_at?: string | null }
+            | { archived_at?: string | null }[]
+            | null;
+        }
+      ).agents
+    : null;
+  const agentActive =
+    !!agentsJoin &&
+    !Array.isArray(agentsJoin) &&
+    typeof agentsJoin === "object" &&
+    agentsJoin.archived_at === null;
+
+  const agent =
+    data && agentActive
+      ? authenticateAgentToken(raw, [
+          {
+            id: data.id,
+            agent_id: data.agent_id,
+            token_hash: data.token_hash,
+            revoked_at: data.revoked_at,
+          },
+        ])
+      : null;
 
   if (!agent) {
     forgetRecentlyValidHash(tokenHash);

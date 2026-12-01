@@ -190,7 +190,7 @@ describe("issue with dashboard whitelist", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -278,7 +278,7 @@ describe("update scopes step-up binding", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -432,7 +432,7 @@ describe("update scopes step-up binding", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -519,7 +519,7 @@ describe("PATCH token meta", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -585,7 +585,7 @@ describe("PATCH token meta", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -709,7 +709,7 @@ describe("PATCH token meta", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),
@@ -803,7 +803,7 @@ describe("PATCH token meta", () => {
                 select: () => ({
                   eq: () => ({
                     maybeSingle: async () => ({
-                      data: { id: AGENT_A, slug: "alpha" },
+                      data: { id: AGENT_A, slug: "alpha", archived_at: null },
                       error: null,
                     }),
                   }),
@@ -944,7 +944,7 @@ describe("revoked token scopes + invalid UUID on dashboards/revoke", () => {
               select: () => ({
                 eq: () => ({
                   maybeSingle: async () => ({
-                    data: { id: AGENT_A, slug: "alpha" },
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
                     error: null,
                   }),
                 }),

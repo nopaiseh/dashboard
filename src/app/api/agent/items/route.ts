@@ -5,6 +5,11 @@ import {
 } from "@/lib/crypto/fields";
 import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { buildNewItemFields } from "@/lib/items-logic";
+import {
+  AGENT_ARCHIVED_MESSAGE,
+  isPgArchived,
+  isPgNotFound,
+} from "@/lib/pg-errors";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemRow } from "@/lib/types";
 import {
@@ -60,10 +65,19 @@ export async function POST(request: Request) {
     p_last_activity_at: encrypted.last_activity_at,
   });
 
-  if (error || !item) {
+  if (error) {
+    if (isPgArchived(error)) {
+      return jsonError(409, AGENT_ARCHIVED_MESSAGE);
+    }
+    if (isPgNotFound(error)) {
+      return jsonError(404, "agent not found");
+    }
     console.error("create_agent_item_atomic failed", {
       code: (error as { code?: string } | null)?.code ?? "unknown",
     });
+    return jsonError(500, "failed to create item");
+  }
+  if (!item) {
     return jsonError(500, "failed to create item");
   }
 

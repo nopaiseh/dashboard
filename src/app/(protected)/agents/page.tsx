@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import Link from "next/link";
 import { AppShell } from "@/components/qingjian/AppShell";
+import { AgentSealCard } from "@/components/qingjian/AgentSealCard";
 import { CreateAgentForm } from "@/components/qingjian/CreateAgentForm";
 import { loadSisterCards } from "@/lib/read";
 import { loadShellData, withUiReadGuard } from "@/lib/ui/page-helpers";
@@ -23,21 +23,13 @@ export default async function AgentsPage() {
         {agents.length === 0 ? (
           <p className={"qj-empty"}>暂无专员资料</p>
         ) : (
-          <div className={"qj-agentsGrid"}>
-            {agents.map(({ agent, summary }) => (
-              <Link
-                key={agent.id}
-                href={`/agents/${agent.id}`}
-                className={"qj-card"}
-              >
-                <h3>{agent.name}</h3>
-                <div className={"qj-role"}>{agent.area || agent.slug}</div>
-                <div className={"qj-role"}>{summary}</div>
-              </Link>
+          <div className={"qj-agentsGrid qj-sealGrid"}>
+            {agents.map((card) => (
+              <AgentSealCard key={card.agent.id} card={card} />
             ))}
           </div>
         )}
-        <CreateAgentForm />
+        <CreateAgentForm collapsible />
       </AppShell>
     );
   });

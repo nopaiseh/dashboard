@@ -416,24 +416,23 @@ BEGIN
 END;
 $fn$;
 
--- Helper: expect any rejection (for writer-gated dashboard RPCs → XJ403)
-CREATE FUNCTION pg_temp.expect_rejected(p_label text, p_sql text) RETURNS void
+-- Helper: expect exactly XJ403 (writer-gated dashboard RPCs reject archived
+-- agents via is_dashboard_*_writer → XJ403, not XJ410).
+CREATE FUNCTION pg_temp.expect_xj403(p_label text, p_sql text) RETURNS void
 LANGUAGE plpgsql AS $fn$
+DECLARE
+  v_sqlstate text;
 BEGIN
   BEGIN
     EXECUTE p_sql;
-    RAISE EXCEPTION '%: expected rejection, but call succeeded', p_label;
+    RAISE EXCEPTION '%: expected XJ403, but call succeeded', p_label;
   EXCEPTION
     WHEN OTHERS THEN
-      IF SQLSTATE LIKE 'XJ%' OR SQLSTATE = 'P0001' THEN
-        RETURN;
+      GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+      IF v_sqlstate IS DISTINCT FROM 'XJ403' THEN
+        RAISE EXCEPTION '%: expected XJ403, got % (%)',
+          p_label, v_sqlstate, SQLERRM;
       END IF;
-      -- Also accept custom XJ via SQLSTATE
-      IF SQLSTATE ~ '^XJ' THEN
-        RETURN;
-      END IF;
-      -- Postgres maps unknown ERRCODE as P0001 sometimes; accept non-success
-      RETURN;
   END;
 END;
 $fn$;
@@ -488,34 +487,7 @@ SELECT pg_temp.expect_xj410(
     'update'::public.item_action)$sql$
 );
 
--- Old create_dashboard_block overload (no p_token_id)
-SELECT pg_temp.expect_rejected(
-  'create_dashboard_block_old',
-  $sql$SELECT public.create_dashboard_block(
-    'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1',
-    'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
-    'text'::public.dashboard_block_type,
-    0,
-    'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
-    'v1:tok:tag:cipher-payload-old',
-    NULL)$sql$
-);
-
--- New create_dashboard_block overload (with p_token_id)
-SELECT pg_temp.expect_rejected(
-  'create_dashboard_block_new',
-  $sql$SELECT public.create_dashboard_block(
-    'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2',
-    'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
-    'text'::public.dashboard_block_type,
-    0,
-    'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
-    'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
-    'v1:tok:tag:cipher-payload-new',
-    NULL)$sql$
-);
-
--- Need a block for patch/upsert tests: create while briefly unarchived
+-- Writer-gated dashboard RPCs: success on unarchived, then XJ403 when archived.
 SELECT public.unarchive_agent('a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3');
 INSERT INTO public.dashboard_writers (category, agent_id)
 VALUES ('travel', 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3')
@@ -526,6 +498,30 @@ INSERT INTO public.agent_token_dashboards (token_id, category)
 VALUES ('a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5', 'travel')
 ON CONFLICT (token_id, category) DO NOTHING;
 
+-- Success (unarchived): old create_dashboard_block overload
+SELECT public.create_dashboard_block(
+  'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1',
+  'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+  'text'::public.dashboard_block_type,
+  0,
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  'v1:tok:tag:cipher-payload-old',
+  NULL
+);
+
+-- Success (unarchived): new create_dashboard_block overload
+SELECT public.create_dashboard_block(
+  'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2',
+  'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+  'text'::public.dashboard_block_type,
+  0,
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
+  'v1:tok:tag:cipher-payload-new',
+  NULL
+);
+
+-- Seed block for apply/upsert success + archived rejection
 SELECT public.create_dashboard_block(
   'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',
   'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
@@ -537,6 +533,59 @@ SELECT public.create_dashboard_block(
   'k1'
 );
 
+-- Success (unarchived): old apply overload
+SELECT public.apply_agent_dashboard_block_patch(
+  'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  false,
+  'text'::public.dashboard_block_type,
+  false,
+  0,
+  true,
+  'v1:tok:tag:cipher-patched-old-ok',
+  false,
+  NULL
+);
+
+-- Success (unarchived): new apply overload
+SELECT public.apply_agent_dashboard_block_patch(
+  'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
+  false,
+  'text'::public.dashboard_block_type,
+  false,
+  0,
+  true,
+  'v1:tok:tag:cipher-patched-new-ok',
+  false,
+  NULL
+);
+
+-- Success (unarchived): old upsert
+SELECT public.upsert_dashboard_block_by_key(
+  'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4',
+  'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+  'k-old',
+  'text'::public.dashboard_block_type,
+  1,
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  'v1:tok:tag:cipher-upsert-old-ok'
+);
+
+-- Success (unarchived): new upsert
+SELECT public.upsert_dashboard_block_by_key(
+  'd5d5d5d5-d5d5-4d5d-8d5d-d5d5d5d5d5d5',
+  'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+  'k-new',
+  'text'::public.dashboard_block_type,
+  1,
+  'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+  'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
+  'v1:tok:tag:cipher-upsert-new-ok'
+);
+
+-- Re-archive + restore writer/token so denial is purely archive-gated.
 SELECT public.archive_agent('a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3');
 UPDATE public.agent_tokens SET revoked_at = NULL
 WHERE id = 'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5';
@@ -547,9 +596,33 @@ INSERT INTO public.agent_token_dashboards (token_id, category)
 VALUES ('a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5', 'travel')
 ON CONFLICT (token_id, category) DO NOTHING;
 
--- Old apply overload (no p_token_id as 3rd arg)
-SELECT pg_temp.expect_rejected(
-  'apply_agent_dashboard_block_patch_old',
+SELECT pg_temp.expect_xj403(
+  'create_dashboard_block_old_archived',
+  $sql$SELECT public.create_dashboard_block(
+    'd6d6d6d6-d6d6-4d6d-8d6d-d6d6d6d6d6d6',
+    'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+    'text'::public.dashboard_block_type,
+    0,
+    'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+    'v1:tok:tag:cipher-payload-old-arch',
+    NULL)$sql$
+);
+
+SELECT pg_temp.expect_xj403(
+  'create_dashboard_block_new_archived',
+  $sql$SELECT public.create_dashboard_block(
+    'd7d7d7d7-d7d7-4d7d-8d7d-d7d7d7d7d7d7',
+    'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+    'text'::public.dashboard_block_type,
+    0,
+    'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
+    'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5'::uuid,
+    'v1:tok:tag:cipher-payload-new-arch',
+    NULL)$sql$
+);
+
+SELECT pg_temp.expect_xj403(
+  'apply_agent_dashboard_block_patch_old_archived',
   $sql$SELECT public.apply_agent_dashboard_block_patch(
     'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
@@ -563,9 +636,8 @@ SELECT pg_temp.expect_rejected(
     NULL)$sql$
 );
 
--- New apply overload (p_token_id as 3rd)
-SELECT pg_temp.expect_rejected(
-  'apply_agent_dashboard_block_patch_new',
+SELECT pg_temp.expect_xj403(
+  'apply_agent_dashboard_block_patch_new_archived',
   $sql$SELECT public.apply_agent_dashboard_block_patch(
     'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
@@ -580,26 +652,24 @@ SELECT pg_temp.expect_rejected(
     NULL)$sql$
 );
 
--- Old upsert (no p_token_id)
-SELECT pg_temp.expect_rejected(
-  'upsert_dashboard_block_by_key_old',
+SELECT pg_temp.expect_xj403(
+  'upsert_dashboard_block_by_key_old_archived',
   $sql$SELECT public.upsert_dashboard_block_by_key(
-    'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4',
+    'd8d8d8d8-d8d8-4d8d-8d8d-d8d8d8d8d8d8',
     'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
-    'k-old',
+    'k-old-arch',
     'text'::public.dashboard_block_type,
     1,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',
     'v1:tok:tag:cipher-upsert-old')$sql$
 );
 
--- New upsert (with p_token_id)
-SELECT pg_temp.expect_rejected(
-  'upsert_dashboard_block_by_key_new',
+SELECT pg_temp.expect_xj403(
+  'upsert_dashboard_block_by_key_new_archived',
   $sql$SELECT public.upsert_dashboard_block_by_key(
-    'd5d5d5d5-d5d5-4d5d-8d5d-d5d5d5d5d5d5',
+    'd9d9d9d9-d9d9-4d9d-8d9d-d9d9d9d9d9d9',
     'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
-    'k-new',
+    'k-new-arch',
     'text'::public.dashboard_block_type,
     1,
     'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3',

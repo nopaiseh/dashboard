@@ -371,3 +371,140 @@ export async function patchAgentTokenMeta(input: {
     };
   };
 }
+
+/** Session-only profile fields (name / area). */
+export async function patchAgentProfileMeta(input: {
+  agentId: string;
+  name?: string;
+  area?: string;
+}): Promise<{
+  agent: {
+    id: string;
+    slug: string;
+    name: string;
+    area: string;
+    bot_id: string | null;
+    archived_at: string | null;
+    sort_order: number | null;
+    created_at: string;
+  };
+}> {
+  const body: Record<string, unknown> = {};
+  if (input.name !== undefined) body.name = input.name;
+  if (input.area !== undefined) body.area = input.area;
+  const res = await sessionFetch(`/api/owner/agents/${input.agentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as {
+    agent: {
+      id: string;
+      slug: string;
+      name: string;
+      area: string;
+      bot_id: string | null;
+      archived_at: string | null;
+      sort_order: number | null;
+      created_at: string;
+    };
+  };
+}
+
+export async function patchAgentBotIdWithPasskey(input: {
+  agentId: string;
+  botId: string | null;
+}): Promise<{
+  agent: {
+    id: string;
+    slug: string;
+    name: string;
+    area: string;
+    bot_id: string | null;
+    archived_at: string | null;
+    sort_order: number | null;
+    created_at: string;
+  };
+}> {
+  const step = await assertWithBoundStepUp({
+    purpose: "step_up",
+    action: "update_agent_bot_id",
+    agent_id: input.agentId,
+    bot_id: input.botId,
+  });
+  const res = await sessionFetch(`/api/owner/agents/${input.agentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      bot_id: input.botId,
+      assertion: step.assertion,
+      challenge_id: step.challenge_id,
+      binding: step.binding,
+    }),
+  });
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as {
+    agent: {
+      id: string;
+      slug: string;
+      name: string;
+      area: string;
+      bot_id: string | null;
+      archived_at: string | null;
+      sort_order: number | null;
+      created_at: string;
+    };
+  };
+}
+
+export async function setAgentArchivedWithPasskey(input: {
+  agentId: string;
+  archived: boolean;
+}): Promise<{
+  agent: {
+    id: string;
+    slug: string;
+    name: string;
+    area: string;
+    bot_id: string | null;
+    archived_at: string | null;
+    sort_order: number | null;
+    created_at: string;
+  };
+}> {
+  const step = await assertWithBoundStepUp({
+    purpose: "step_up",
+    action: input.archived ? "archive_agent" : "unarchive_agent",
+    agent_id: input.agentId,
+  });
+  const res = await sessionFetch(`/api/owner/agents/${input.agentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      archived: input.archived,
+      assertion: step.assertion,
+      challenge_id: step.challenge_id,
+      binding: step.binding,
+    }),
+  });
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as {
+    agent: {
+      id: string;
+      slug: string;
+      name: string;
+      area: string;
+      bot_id: string | null;
+      archived_at: string | null;
+      sort_order: number | null;
+      created_at: string;
+    };
+  };
+}

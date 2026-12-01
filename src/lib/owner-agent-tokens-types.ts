@@ -18,5 +18,7 @@ export interface AgentWithTokens {
   area: string;
   bot_id: string | null;
   created_at: string;
+  archived_at: string | null;
+  sort_order: number | null;
   tokens: AgentTokenListItem[];
 }

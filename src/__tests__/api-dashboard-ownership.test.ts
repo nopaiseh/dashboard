@@ -40,12 +40,14 @@ describe("dashboard block PATCH ownership (route)", () => {
               select: () => ({
                 eq: () => ({
                   eq: (_c: string, agentId: string) => ({
-                    maybeSingle: async () => ({
+                    is: () => ({
+                      maybeSingle: async () => ({
                       data:
                         agentId === AGENT_A
                           ? { agent_id: AGENT_A }
                           : null,
                       error: null,
+                    }),
                     }),
                   }),
                 }),
