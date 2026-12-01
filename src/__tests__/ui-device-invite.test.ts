@@ -22,9 +22,11 @@ vi.mock("next/link", () => ({
   }) => createElement("a", { href, ...rest }, children),
 }));
 
+import { AccountMenu } from "@/components/qingjian/AccountMenu";
 import { AddDevicePanel } from "@/components/qingjian/AddDevicePanel";
 import { LoginForm } from "@/components/qingjian/LoginForm";
 import { TopNav } from "@/components/qingjian/TopNav";
+import { ADD_DEVICE_LABEL } from "@/lib/ui/labels";
 import {
   INVITE_TOKEN_MAX_LENGTH,
   PRIMARY_SITE_ORIGIN,
@@ -203,16 +205,28 @@ describe("login invite UI", () => {
 });
 
 describe("add-device panel UI", () => {
-  it("TopNav exposes 添加新设备 control", () => {
-    const html = renderToStaticMarkup(
+  it("AccountMenu exposes 添加新设备 above logout; TopNav has no tab", () => {
+    const nav = renderToStaticMarkup(
       createElement(TopNav, {
         active: "today",
         counts: null,
         siteName: "nopaiseh",
       }),
     );
-    expect(html).toContain("添加新设备");
-    expect(html).toContain('aria-label="添加新设备"');
+    expect(nav).not.toContain("qj-addDeviceTab");
+    expect(nav).toContain("qj-accountBtn");
+
+    const menu = renderToStaticMarkup(
+      createElement(AccountMenu, {
+        initiallyOpen: true,
+        disablePortal: true,
+        onAddDevice: () => undefined,
+        onLogout: async () => true,
+      }),
+    );
+    expect(menu).toContain(ADD_DEVICE_LABEL);
+    expect(menu).toContain('role="separator"');
+    expect(menu).toContain("qj-accountMenuLogout");
   });
 
   it("shows fake invite link with copy control and expires_at hint", () => {

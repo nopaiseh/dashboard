@@ -1,20 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { agentRoleAttr, agentSealChar } from "@/lib/agent-role-style";
+import { agentAccentSlot, agentSealChar } from "@/lib/agent-role-style";
 
 export function AgentDetailBanner({
   agent,
 }: {
   agent: {
+    id: string;
     name: string;
     area: string;
     slug: string;
     bot_id: string | null;
     archived_at: string | null;
+    sort_order: number | null;
   };
 }) {
   const seal = agentSealChar(agent.name);
+  const accent = agentAccentSlot(agent.sort_order, agent.id);
   const bot = agent.bot_id ?? "";
   const truncated =
     bot.length > 12 ? `${bot.slice(0, 8)}…${bot.slice(-4)}` : bot || "—";
@@ -31,10 +34,7 @@ export function AgentDetailBanner({
   }
 
   return (
-    <header
-      className={"qj-agentBanner"}
-      data-role={agentRoleAttr(agent.area)}
-    >
+    <header className={"qj-agentBanner"} data-accent={accent}>
       <span className={"qj-sealAvatar qj-sealAvatarLg"} aria-hidden="true">
         {seal}
       </span>

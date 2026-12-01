@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   ACCOUNT_MENU_LABEL,
+  ADD_DEVICE_LABEL,
   LOGOUT_FAILED,
   LOGOUT_LABEL,
 } from "@/lib/ui/labels";
@@ -65,12 +66,15 @@ export function AccountMenu({
   onLogout = null,
   /** 测试用：直接展示登出失败文案。 */
   initialError = null,
+  /** 打开「添加新设备」面板（由 TopNav 注入）。 */
+  onAddDevice = null,
 }: {
   initial?: string | null;
   initiallyOpen?: boolean;
   disablePortal?: boolean;
   onLogout?: (() => boolean | Promise<boolean>) | null;
   initialError?: string | null;
+  onAddDevice?: (() => void) | null;
 }) {
   const menuId = useId();
   const triggerId = useId();
@@ -116,6 +120,11 @@ export function AccountMenu({
     const first = itemRefs.current[0];
     queueMicrotask(() => first?.focus());
   }, [open]);
+
+  function handleAddDevice() {
+    setOpen(false);
+    onAddDevice?.();
+  }
 
   async function handleLogout() {
     if (pending) return;
@@ -182,9 +191,21 @@ export function AccountMenu({
       <button
         type="button"
         role="menuitem"
-        className="qj-accountMenuItem qj-accountMenuLogout"
+        className="qj-accountMenuItem"
         ref={(el) => {
           itemRefs.current[0] = el;
+        }}
+        onClick={handleAddDevice}
+      >
+        {ADD_DEVICE_LABEL}
+      </button>
+      <div className="qj-accountMenuSep" role="separator" />
+      <button
+        type="button"
+        role="menuitem"
+        className="qj-accountMenuItem qj-accountMenuLogout"
+        ref={(el) => {
+          itemRefs.current[1] = el;
         }}
         disabled={pending}
         onClick={() => void handleLogout()}
