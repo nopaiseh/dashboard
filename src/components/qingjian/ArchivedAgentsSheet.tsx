@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { formatMonthDay } from "@/lib/ui/format";
+import { applyOverlayBackgroundInert } from "@/lib/ui/overlay-inert";
 import {
   PasskeyError,
   setAgentArchivedWithPasskey,
@@ -19,6 +20,8 @@ import { AgentSealAvatar } from "./AgentSealAvatar";
 import { FingerprintIcon } from "./FingerprintIcon";
 
 const emptySubscribe = () => () => undefined;
+
+export const AGENTS_PAGE_TITLE_ID = "agents-page-title";
 
 export type ArchivedAgentSummary = {
   id: string;
@@ -42,6 +45,40 @@ function agentsKey(agents: ArchivedAgentSummary[]): string {
   return agents.map((a) => a.id).join(",");
 }
 
+function isConnectedFocusTarget(
+  el: HTMLElement | null | undefined,
+): el is HTMLElement {
+  return (
+    !!el &&
+    el.isConnected &&
+    el !== document.body &&
+    el !== document.documentElement
+  );
+}
+
+function focusFallback(focusFallbackId: string): void {
+  const el = document.getElementById(focusFallbackId);
+  if (el instanceof HTMLElement && el.isConnected) {
+    el.focus();
+  }
+}
+
+function restoreFocus(
+  preferred: HTMLElement | null | undefined,
+  triggerEl: HTMLElement | null | undefined,
+  focusFallbackId: string,
+): void {
+  if (isConnectedFocusTarget(preferred)) {
+    preferred.focus();
+    return;
+  }
+  if (isConnectedFocusTarget(triggerEl)) {
+    triggerEl.focus();
+    return;
+  }
+  focusFallback(focusFallbackId);
+}
+
 /**
  * Header trigger + sheet for restoring archived agents (design option C).
  * Only renders the trigger when there is at least one archived agent.
@@ -49,10 +86,13 @@ function agentsKey(agents: ArchivedAgentSummary[]): string {
 export function ArchivedAgentsSheet({
   agents,
   disablePortal = false,
+  focusFallbackId = AGENTS_PAGE_TITLE_ID,
 }: {
   agents: ArchivedAgentSummary[];
   /** 测试用：跳过 portal，便于 renderToStaticMarkup / happy-dom。 */
   disablePortal?: boolean;
+  /** When the trigger unmounts after the last restore, focus this element. */
+  focusFallbackId?: string;
 }) {
   const router = useRouter();
   const titleId = useId();
@@ -68,6 +108,7 @@ export function ArchivedAgentsSheet({
     agentsKey(agents),
   );
   const [error, setError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pendingRef = useRef(pending);
 
@@ -112,6 +153,10 @@ export function ArchivedAgentsSheet({
         : null;
     const triggerEl = triggerRef.current;
     queueMicrotask(() => closeRef.current?.focus());
+    const overlayCandidate = dialogRef.current?.closest(".qj-overlay");
+    const overlayEl =
+      overlayCandidate instanceof HTMLElement ? overlayCandidate : null;
+    const clearInert = applyOverlayBackgroundInert(true, overlayEl);
 
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && !pendingRef.current) {
@@ -139,10 +184,13 @@ export function ArchivedAgentsSheet({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      const restore = prevFocusRef.current ?? triggerEl;
-      restore?.focus?.();
+      clearInert();
+      // After last restore the trigger may be unmounted; fall back to page title.
+      queueMicrotask(() => {
+        restoreFocus(prevFocusRef.current, triggerEl, focusFallbackId);
+      });
     };
-  }, [open]);
+  }, [open, focusFallbackId]);
 
   useEffect(() => {
     if (!open) return;
@@ -156,6 +204,7 @@ export function ArchivedAgentsSheet({
 
   function onOpen() {
     setError(null);
+    setOkMsg(null);
     setStep("list");
     setSelected(null);
     setOpen(true);
@@ -163,6 +212,7 @@ export function ArchivedAgentsSheet({
 
   function onRequestUnarchive(agent: ArchivedAgentSummary) {
     setError(null);
+    setOkMsg(null);
     setSelected(agent);
     setStep("confirm");
   }
@@ -170,6 +220,7 @@ export function ArchivedAgentsSheet({
   function onConfirmUnarchive() {
     if (!selected) return;
     setError(null);
+    setOkMsg(null);
     const target = selected;
     startTransition(async () => {
       try {
@@ -184,6 +235,7 @@ export function ArchivedAgentsSheet({
         });
         setSelected(null);
         setStep("list");
+        setOkMsg(`已恢复专员「${target.name}」`);
         router.refresh();
       } catch (err) {
         if (err instanceof Error && err.name === "NotAllowedError") {
@@ -231,8 +283,13 @@ export function ArchivedAgentsSheet({
                 </button>
               </div>
               <p className={"qj-listHint"}>
-                恢复后会出现在专员名册中；已吊销的令牌不会自动恢复，需重新签发。
+                恢复后会出现在专员名册中；已吊销的令牌不会自动恢复，需重新签发。恢复后看板写权限也需重新添加。
               </p>
+              {okMsg ? (
+                <p className={"qj-copyStatus"} role="status" aria-live="polite">
+                  {okMsg}
+                </p>
+              ) : null}
               {count === 0 ? (
                 <p className={"qj-empty"}>暂无已归档专员</p>
               ) : (

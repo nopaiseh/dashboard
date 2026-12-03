@@ -87,18 +87,22 @@ describe("read data layer", () => {
       }
       if (table === "agents") {
         return {
-          select: async () => ({
-            data: [
-              {
-                id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                slug: "a",
-                name: "A",
-                area: "",
-                bot_id: null,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ],
-            error: null,
+          select: () => ({
+            is: async () => ({
+              data: [
+                {
+                  id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  slug: "a",
+                  name: "A",
+                  area: "",
+                  bot_id: null,
+                  created_at: "2026-01-01T00:00:00.000Z",
+                  archived_at: null,
+                  sort_order: 1,
+                },
+              ],
+              error: null,
+            }),
           }),
         };
       }
@@ -135,14 +139,23 @@ describe("read data layer", () => {
     }));
     vi.doMock("@/lib/supabase/server", () => ({
       getServiceClient: () => ({
-        from: () => ({
-          select: () => ({
-            order: async () => ({
-              data: null,
-              error: { message: "permission denied" },
+        from: (table: string) => {
+          if (table === "agents") {
+            return {
+              select: () => ({
+                is: async () => ({ data: [], error: null }),
+              }),
+            };
+          }
+          return {
+            select: () => ({
+              order: async () => ({
+                data: null,
+                error: { message: "permission denied" },
+              }),
             }),
-          }),
-        }),
+          };
+        },
       }),
     }));
 
@@ -230,18 +243,22 @@ describe("read data layer", () => {
       }
       if (table === "agents") {
         return {
-          select: async () => ({
-            data: [
-              {
-                id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                slug: "a",
-                name: "A",
-                area: "",
-                bot_id: null,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ],
-            error: null,
+          select: () => ({
+            is: async () => ({
+              data: [
+                {
+                  id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  slug: "a",
+                  name: "A",
+                  area: "",
+                  bot_id: null,
+                  created_at: "2026-01-01T00:00:00.000Z",
+                  archived_at: null,
+                  sort_order: 1,
+                },
+              ],
+              error: null,
+            }),
           }),
         };
       }

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { applyOverlayBackgroundInert } from "@/lib/ui/overlay-inert";
 import { FingerprintIcon } from "./FingerprintIcon";
 
 const emptySubscribe = () => () => undefined;
@@ -57,6 +58,11 @@ export function ConfirmSheet({
         ? document.activeElement
         : null;
     closeRef.current?.focus();
+    // Overlay may be the portal root or nested (disablePortal); resolve after paint.
+    const overlayCandidate = dialogRef.current?.closest(".qj-overlay");
+    const overlayEl =
+      overlayCandidate instanceof HTMLElement ? overlayCandidate : null;
+    const clearInert = applyOverlayBackgroundInert(true, overlayEl);
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && !busyRef.current) {
         e.preventDefault();
@@ -80,6 +86,7 @@ export function ConfirmSheet({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      clearInert();
       prevFocusRef.current?.focus?.();
     };
   }, [open]);

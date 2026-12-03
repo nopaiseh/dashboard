@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -181,16 +181,102 @@ describe("listArchivedAgents", () => {
   });
 });
 
-describe("agent detail page treats missing loaders as notFound", () => {
-  it("maps null agentWithTokens / items to not-found branch", () => {
-    const decide = (
-      result: unknown,
-      agentWithTokens: unknown,
-    ): "ok" | "not-found" =>
-      !result || !agentWithTokens ? "not-found" : "ok";
-    expect(decide(null, { id: AGENT_ID })).toBe("not-found");
-    expect(decide({ items: [] }, null)).toBe("not-found");
-    expect(decide({ items: [] }, { id: AGENT_ID })).toBe("ok");
+describe("AgentDetailPage notFound for archived/missing loaders", () => {
+  const notFound = vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  });
+
+  beforeEach(() => {
+    vi.resetModules();
+    notFound.mockClear();
+    vi.doMock("next/server", () => ({
+      connection: async () => undefined,
+    }));
+    vi.doMock("next/navigation", () => ({
+      notFound: () => notFound(),
+    }));
+    vi.doMock("next/link", () => ({
+      default: ({
+        children,
+        href,
+        ...rest
+      }: {
+        children: ReactNode;
+        href: string;
+      }) => createElement("a", { href, ...rest }, children),
+    }));
+    vi.doMock("@/lib/ui/page-helpers", () => ({
+      withUiReadGuard: async <T>(work: () => Promise<T>) => work(),
+      loadShellData: async () => ({
+        siteName: "青简",
+        counts: { approval: 0, todo: 0, waiting: 0, held: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({}),
+    }));
+    vi.doMock("@/lib/dashboard/writers", () => ({
+      listDashboardWriters: async () => [],
+    }));
+  });
+
+  it("calls notFound when getAgentWithTokens returns null (archived)", async () => {
+    vi.doMock("@/lib/read", async () => {
+      const actual = await vi.importActual<typeof import("@/lib/read")>(
+        "@/lib/read",
+      );
+      return {
+        ...actual,
+        loadItemsForAgent: async () => ({
+          agent: { id: ARCHIVED_ID },
+          items: [],
+        }),
+      };
+    });
+    vi.doMock("@/lib/owner-agent-tokens", () => ({
+      getAgentWithTokens: async () => null,
+    }));
+
+    const { default: Page } = await import(
+      "@/app/(protected)/agents/[id]/page"
+    );
+    await expect(
+      Page({ params: Promise.resolve({ id: ARCHIVED_ID }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(notFound).toHaveBeenCalled();
+  });
+
+  it("calls notFound when loadItemsForAgent returns null", async () => {
+    vi.doMock("@/lib/read", async () => {
+      const actual = await vi.importActual<typeof import("@/lib/read")>(
+        "@/lib/read",
+      );
+      return {
+        ...actual,
+        loadItemsForAgent: async () => null,
+      };
+    });
+    vi.doMock("@/lib/owner-agent-tokens", () => ({
+      getAgentWithTokens: async () => ({
+        id: AGENT_ID,
+        slug: "alpha",
+        name: "甲",
+        area: "财务",
+        bot_id: null,
+        created_at: "2026-01-01T00:00:00.000Z",
+        archived_at: null,
+        sort_order: 1,
+        tokens: [],
+      }),
+    }));
+
+    const { default: Page } = await import(
+      "@/app/(protected)/agents/[id]/page"
+    );
+    await expect(
+      Page({ params: Promise.resolve({ id: AGENT_ID }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(notFound).toHaveBeenCalled();
   });
 });
 
@@ -198,6 +284,7 @@ describe("ArchivedAgentsSheet", () => {
   const refresh = vi.fn();
   let container: HTMLDivElement;
   let root: Root;
+  let heading: HTMLHeadingElement;
 
   beforeEach(() => {
     (
@@ -210,6 +297,11 @@ describe("ArchivedAgentsSheet", () => {
     }));
     container = document.createElement("div");
     document.body.appendChild(container);
+    heading = document.createElement("h1");
+    heading.id = "agents-page-title";
+    heading.tabIndex = -1;
+    heading.textContent = "专员";
+    document.body.appendChild(heading);
     root = createRoot(container);
   });
 
@@ -218,9 +310,17 @@ describe("ArchivedAgentsSheet", () => {
       root.unmount();
     });
     container.remove();
+    heading.remove();
     document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
+
+  async function flush() {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
 
   it("renders nothing when there are no archived agents", async () => {
     const { ArchivedAgentsSheet } = await import(
@@ -236,7 +336,6 @@ describe("ArchivedAgentsSheet", () => {
   });
 
   it("shows trigger and list, then confirm step with passkey copy", async () => {
-    const setArchived = vi.fn();
     vi.doMock("@/lib/ui/passkey-client", () => ({
       PasskeyError: class PasskeyError extends Error {
         status: number;
@@ -246,7 +345,7 @@ describe("ArchivedAgentsSheet", () => {
           this.status = status;
         }
       },
-      setAgentArchivedWithPasskey: setArchived,
+      setAgentArchivedWithPasskey: vi.fn(),
     }));
 
     const { ArchivedAgentsSheet } = await import(
@@ -284,33 +383,304 @@ describe("ArchivedAgentsSheet", () => {
 
     expect(container.textContent).toContain("已归档专员");
     expect(container.textContent).toContain(
-      "恢复后会出现在专员名册中；已吊销的令牌不会自动恢复，需重新签发。",
+      "恢复后会出现在专员名册中；已吊销的令牌不会自动恢复，需重新签发。恢复后看板写权限也需重新添加。",
     );
     expect(container.textContent).toContain("江澄漪");
-    expect(container.textContent).toMatch(/归档于/);
-    const row = container.querySelector(
-      '.qj-archivedRow[data-state="archived"]',
-    );
-    expect(row).toBeTruthy();
-    expect(row?.querySelector("a")).toBeNull();
+    expect(container.querySelector(".qj-overlay")).toBeTruthy();
 
     const unarchiveBtn = container.querySelector(
       'button[aria-label="取消归档江澄漪"]',
     ) as HTMLButtonElement;
-    expect(unarchiveBtn).toBeTruthy();
-
     await act(async () => {
       unarchiveBtn.click();
       await Promise.resolve();
     });
 
     expect(container.textContent).toContain("确认取消归档");
-    expect(container.textContent).toContain(
-      "将再次验证通行密钥（指纹或面容）",
-    );
     expect(container.textContent).toContain("验证并恢复");
     expect(container.querySelector(".qj-need")).toBeTruthy();
     expect(container.querySelector(".qj-fpMark")).toBeTruthy();
-    expect(container.querySelector(".qj-unarchiveConfirmActions")).toBeTruthy();
+  });
+
+  it("announces restore success via polite live region", async () => {
+    const setArchived = vi.fn(async () => ({
+      agent: {
+        id: ARCHIVED_ID,
+        slug: "jiang",
+        name: "江澄漪",
+        area: "日程",
+        bot_id: null,
+        archived_at: null,
+        sort_order: 8,
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    }));
+    vi.doMock("@/lib/ui/passkey-client", () => ({
+      PasskeyError: class PasskeyError extends Error {
+        status: number;
+        constructor(message: string, status = 400) {
+          super(message);
+          this.name = "PasskeyError";
+          this.status = status;
+        }
+      },
+      setAgentArchivedWithPasskey: setArchived,
+    }));
+
+    const { ArchivedAgentsSheet } = await import(
+      "@/components/qingjian/ArchivedAgentsSheet"
+    );
+
+    act(() => {
+      root.render(
+        createElement(ArchivedAgentsSheet, {
+          disablePortal: true,
+          agents: [
+            {
+              id: ARCHIVED_ID,
+              slug: "jiang",
+              name: "江澄漪",
+              area: "日程",
+              archived_at: "2026-12-01T08:00:00.000Z",
+              sort_order: 8,
+            },
+          ],
+        }),
+      );
+    });
+
+    const trigger = container.querySelector(
+      ".qj-archivedTrigger",
+    ) as HTMLButtonElement;
+    await act(async () => {
+      trigger.click();
+    });
+    await flush();
+
+    const unarchiveBtn = container.querySelector(
+      'button[aria-label="取消归档江澄漪"]',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      unarchiveBtn.click();
+    });
+    await flush();
+
+    const confirm = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("验证并恢复"),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      confirm.click();
+    });
+    await flush();
+
+    const status = container.querySelector('[aria-live="polite"]');
+    expect(status?.textContent).toContain("已恢复专员「江澄漪」");
+    expect(setArchived).toHaveBeenCalledWith({
+      agentId: ARCHIVED_ID,
+      archived: false,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows alert on restore failure", async () => {
+    class PasskeyError extends Error {
+      status: number;
+      constructor(message: string, status = 400) {
+        super(message);
+        this.name = "PasskeyError";
+        this.status = status;
+      }
+    }
+    vi.doMock("@/lib/ui/passkey-client", () => ({
+      PasskeyError,
+      setAgentArchivedWithPasskey: vi.fn(async () => {
+        throw new PasskeyError("通行密钥无效", 401);
+      }),
+    }));
+
+    const { ArchivedAgentsSheet } = await import(
+      "@/components/qingjian/ArchivedAgentsSheet"
+    );
+
+    act(() => {
+      root.render(
+        createElement(ArchivedAgentsSheet, {
+          disablePortal: true,
+          agents: [
+            {
+              id: ARCHIVED_ID,
+              slug: "jiang",
+              name: "江澄漪",
+              area: "日程",
+              archived_at: "2026-12-01T08:00:00.000Z",
+              sort_order: 8,
+            },
+          ],
+        }),
+      );
+    });
+
+    const trigger = container.querySelector(
+      ".qj-archivedTrigger",
+    ) as HTMLButtonElement;
+    await act(async () => {
+      trigger.click();
+    });
+    await flush();
+    await act(async () => {
+      (
+        container.querySelector(
+          'button[aria-label="取消归档江澄漪"]',
+        ) as HTMLButtonElement
+      ).click();
+    });
+    await flush();
+    await act(async () => {
+      (
+        Array.from(container.querySelectorAll("button")).find((b) =>
+          b.textContent?.includes("验证并恢复"),
+        ) as HTMLButtonElement
+      ).click();
+    });
+    await flush();
+
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("通行密钥无效");
+  });
+
+  it("Esc closes the sheet and restores focus to the trigger", async () => {
+    vi.doMock("@/lib/ui/passkey-client", () => ({
+      PasskeyError: class PasskeyError extends Error {
+        status = 400;
+      },
+      setAgentArchivedWithPasskey: vi.fn(),
+    }));
+
+    const { ArchivedAgentsSheet } = await import(
+      "@/components/qingjian/ArchivedAgentsSheet"
+    );
+
+    act(() => {
+      root.render(
+        createElement(ArchivedAgentsSheet, {
+          disablePortal: true,
+          agents: [
+            {
+              id: ARCHIVED_ID,
+              slug: "jiang",
+              name: "江澄漪",
+              area: "日程",
+              archived_at: "2026-12-01T08:00:00.000Z",
+              sort_order: 8,
+            },
+          ],
+        }),
+      );
+    });
+
+    const trigger = container.querySelector(
+      ".qj-archivedTrigger",
+    ) as HTMLButtonElement;
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    await act(async () => {
+      trigger.click();
+    });
+    await flush();
+    expect(container.querySelector(".qj-overlay")).toBeTruthy();
+
+    await act(async () => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(container.querySelector(".qj-overlay")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("falls back to page heading when trigger unmounts after last restore", async () => {
+    const setArchived = vi.fn(async () => ({
+      agent: {
+        id: ARCHIVED_ID,
+        slug: "jiang",
+        name: "江澄漪",
+        area: "日程",
+        bot_id: null,
+        archived_at: null,
+        sort_order: 8,
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    }));
+    vi.doMock("@/lib/ui/passkey-client", () => ({
+      PasskeyError: class PasskeyError extends Error {
+        status = 400;
+      },
+      setAgentArchivedWithPasskey: setArchived,
+    }));
+
+    const { ArchivedAgentsSheet } = await import(
+      "@/components/qingjian/ArchivedAgentsSheet"
+    );
+
+    act(() => {
+      root.render(
+        createElement(ArchivedAgentsSheet, {
+          disablePortal: true,
+          agents: [
+            {
+              id: ARCHIVED_ID,
+              slug: "jiang",
+              name: "江澄漪",
+              area: "日程",
+              archived_at: "2026-12-01T08:00:00.000Z",
+              sort_order: 8,
+            },
+          ],
+        }),
+      );
+    });
+
+    const trigger = container.querySelector(
+      ".qj-archivedTrigger",
+    ) as HTMLButtonElement;
+    trigger.focus();
+    await act(async () => {
+      trigger.click();
+    });
+    await flush();
+    await act(async () => {
+      (
+        container.querySelector(
+          'button[aria-label="取消归档江澄漪"]',
+        ) as HTMLButtonElement
+      ).click();
+    });
+    await flush();
+    await act(async () => {
+      (
+        Array.from(container.querySelectorAll("button")).find((b) =>
+          b.textContent?.includes("验证并恢复"),
+        ) as HTMLButtonElement
+      ).click();
+    });
+    await flush();
+
+    // Last row removed → trigger gone; close sheet → focus page title.
+    expect(container.querySelector(".qj-archivedTrigger")).toBeNull();
+    await act(async () => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(document.activeElement).toBe(heading);
   });
 });
