@@ -10,6 +10,7 @@ export { hasInvalidatedApproval } from "@/lib/read/invalidation";
 export {
   filterItemsForActiveAgents,
   listArchivedAgents,
+  loadActiveAgentIds,
   loadAgents,
   loadAllItems,
   loadCounts,

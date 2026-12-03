@@ -153,6 +153,12 @@ export function filterItemsForActiveAgents<T extends { agent_id: string }>(
   return items.filter((item) => agents.has(item.agent_id));
 }
 
+/** Active agent ids for `.in("agent_id", …)` item scoping (excludes archived). */
+export async function loadActiveAgentIds(): Promise<string[]> {
+  const agents = await loadAgentsMap();
+  return Array.from(agents.keys());
+}
+
 function attachMeta(
   items: ItemRow[],
   agents: Map<string, AgentRow>,
@@ -172,11 +178,12 @@ function attachMeta(
   });
 }
 
-async function withActiveAgentMeta(items: ItemRow[]): Promise<ItemWithMeta[]> {
-  const agents = await loadAgentsMap();
-  const active = filterItemsForActiveAgents(items, agents);
-  const invalidated = await findInvalidatedApprovalIds(active);
-  return attachMeta(active, agents, invalidated);
+async function metaForScopedItems(
+  items: ItemRow[],
+  agents: Map<string, AgentRow>,
+): Promise<ItemWithMeta[]> {
+  const invalidated = await findInvalidatedApprovalIds(items);
+  return attachMeta(items, agents, invalidated);
 }
 
 async function findInvalidatedApprovalIds(
@@ -257,17 +264,18 @@ async function countHeld(now: Date, activeAgentIds: string[]): Promise<number> {
 
 export async function loadAllItems(): Promise<ItemRow[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
-  const [{ data, error }, agents] = await Promise.all([
-    supabase
-      .from("items")
-      .select(ITEM_COLUMNS)
-      .order("last_activity_at", { ascending: false }),
-    loadAgentsMap(),
-  ]);
+  const { data, error } = await supabase
+    .from("items")
+    .select(ITEM_COLUMNS)
+    .in("agent_id", activeAgentIds)
+    .order("last_activity_at", { ascending: false });
   assertNoError("failed to load items", error, "items");
-  const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  return filterItemsForActiveAgents(items, agents);
+  return decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
 }
 
 export async function loadItemsByKind(
@@ -275,19 +283,31 @@ export async function loadItemsByKind(
   status?: ItemStatus,
 ): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
-  let query = supabase.from("items").select(ITEM_COLUMNS).eq("kind", kind);
+  let query = supabase
+    .from("items")
+    .select(ITEM_COLUMNS)
+    .eq("kind", kind)
+    .in("agent_id", activeAgentIds);
   if (status) query = query.eq("status", status);
   const { data, error } = await query.order("last_activity_at", {
     ascending: false,
   });
   assertNoError(`failed to load items kind=${kind}`, error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  return withActiveAgentMeta(items);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadHeldItems(): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
   const cutoff = heldCutoffIso();
   const { data, error } = await supabase
@@ -295,25 +315,32 @@ export async function loadHeldItems(): Promise<ItemWithMeta[]> {
     .select(ITEM_COLUMNS)
     .eq("status", "open")
     .lt("last_activity_at", cutoff)
+    .in("agent_id", activeAgentIds)
     .order("last_activity_at", { ascending: false });
   assertNoError("failed to load held items", error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  return withActiveAgentMeta(items);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadOpenApprovals(limit = 20): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
+  // Scope to active agents before limit so archived rows cannot eat slots.
   const { data, error } = await supabase
     .from("items")
     .select(ITEM_COLUMNS)
     .eq("kind", "approval")
     .eq("status", "open")
+    .in("agent_id", activeAgentIds)
     .order("last_activity_at", { ascending: false })
     .limit(limit);
   assertNoError("failed to load open approvals", error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  return withActiveAgentMeta(items);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadCounts(now: Date = new Date()): Promise<Counts> {
@@ -439,12 +466,16 @@ export async function loadAgents(): Promise<AgentRow[]> {
 export async function loadSisterCards(): Promise<SisterCard[]> {
   await ensureSession();
   const supabase = getServiceClient();
-  const [agents, openRes, writersRes, tokensRes] = await Promise.all([
-    loadAgents(),
-    supabase
-      .from("items")
-      .select("agent_id, kind, last_activity_at")
-      .eq("status", "open"),
+  const agents = await loadAgents();
+  const activeAgentIds = agents.map((a) => a.id);
+  const [openRes, writersRes, tokensRes] = await Promise.all([
+    activeAgentIds.length === 0
+      ? Promise.resolve({ data: [] as unknown[], error: null })
+      : supabase
+          .from("items")
+          .select("agent_id, kind, last_activity_at")
+          .eq("status", "open")
+          .in("agent_id", activeAgentIds),
     supabase
       .from("dashboard_writers")
       .select("agent_id, category, agents!inner(archived_at)")
@@ -582,13 +613,14 @@ export async function loadItemDetail(id: string): Promise<{
   assertNoError("failed to load item", error, "items");
   if (!item) return null;
 
-  const typed = decryptItemSensitiveFields(item as ItemRow);
   const agents = await loadAgentsMap();
   // Archived (or unknown) agent → treat as missing so /items/:id hits notFound().
-  if (!agents.has(typed.agent_id)) {
+  // Check before decrypt so sealed fields are not processed for hidden items.
+  if (!agents.has((item as ItemRow).agent_id)) {
     return null;
   }
 
+  const typed = decryptItemSensitiveFields(item as ItemRow);
   const [eventsRes, invalidated] = await Promise.all([
     supabase
       .from("item_events")

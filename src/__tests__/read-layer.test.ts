@@ -76,14 +76,12 @@ describe("read data layer", () => {
     };
     const from = vi.fn((table: string) => {
       if (table === "items") {
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => terminal,
-              order: terminal.order,
-            }),
-          }),
-        };
+        const q: Record<string, unknown> = {};
+        q.select = () => q;
+        q.eq = () => q;
+        q.in = () => q;
+        q.order = terminal.order;
+        return q;
       }
       if (table === "agents") {
         return {
@@ -143,18 +141,32 @@ describe("read data layer", () => {
           if (table === "agents") {
             return {
               select: () => ({
-                is: async () => ({ data: [], error: null }),
+                is: async () => ({
+                  data: [
+                    {
+                      id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                      slug: "a",
+                      name: "A",
+                      area: "",
+                      bot_id: null,
+                      created_at: "2026-01-01T00:00:00.000Z",
+                      archived_at: null,
+                      sort_order: 1,
+                    },
+                  ],
+                  error: null,
+                }),
               }),
             };
           }
-          return {
-            select: () => ({
-              order: async () => ({
-                data: null,
-                error: { message: "permission denied" },
-              }),
-            }),
-          };
+          const q: Record<string, unknown> = {};
+          q.select = () => q;
+          q.in = () => q;
+          q.order = async () => ({
+            data: null,
+            error: { message: "permission denied" },
+          });
+          return q;
         },
       }),
     }));
