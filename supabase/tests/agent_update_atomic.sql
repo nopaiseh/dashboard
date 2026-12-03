@@ -5,12 +5,28 @@ BEGIN;
 
 \i supabase/migrations/20261202000001_agent_update_atomic.sql
 
--- Function exists + EXECUTE grants match archive_agent conventions
+-- Function exists, SECURITY INVOKER, pinned search_path, EXECUTE grants
 DO $$
+DECLARE
+  v_prosecdef boolean;
+  v_config text[];
 BEGIN
   IF to_regprocedure('public.update_agent(uuid, text, text, boolean)') IS NULL THEN
     RAISE EXCEPTION 'update_agent missing';
   END IF;
+
+  SELECT p.prosecdef, p.proconfig
+  INTO v_prosecdef, v_config
+  FROM pg_proc p
+  WHERE p.oid = 'public.update_agent(uuid, text, text, boolean)'::regprocedure;
+
+  IF NOT FOUND OR v_prosecdef IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'update_agent must be SECURITY INVOKER';
+  END IF;
+  IF v_config IS NULL OR NOT ('search_path=""' = ANY (v_config)) THEN
+    RAISE EXCEPTION 'update_agent search_path must be pinned to empty, got %', v_config;
+  END IF;
+
   IF has_function_privilege(
     'anon',
     'public.update_agent(uuid, text, text, boolean)',
@@ -47,7 +63,9 @@ WHERE token_id IN (
     'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
     'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
     'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
-    'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4'
+    'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
+    'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+    'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
   )
   OR id IN (
     'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1',
@@ -61,7 +79,9 @@ WHERE agent_id IN (
   'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
-  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4'
+  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
 )
 OR id IN (
   'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1',
@@ -74,14 +94,18 @@ WHERE agent_id IN (
   'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
-  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4'
+  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
 );
 DELETE FROM public.agents
 WHERE id IN (
   'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
-  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4'
+  'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
 )
 OR slug LIKE 'update-atomic-%';
 
@@ -142,6 +166,26 @@ BEGIN
   WHERE agent_id = 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1';
   IF v_writers IS DISTINCT FROM 1 THEN
     RAISE EXCEPTION 'rename-only must keep writers, got %', v_writers;
+  END IF;
+END;
+$$;
+
+-- Clear role: empty / whitespace p_area stores '' (PATCH semantics)
+SELECT * FROM public.update_agent(
+  'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
+  NULL,
+  '   ',
+  false
+);
+
+DO $$
+DECLARE
+  v_area text;
+BEGIN
+  SELECT area INTO v_area
+  FROM public.agents WHERE id = 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1';
+  IF v_area IS DISTINCT FROM '' THEN
+    RAISE EXCEPTION 'clear role expected empty string area, got %', v_area;
   END IF;
 END;
 $$;
@@ -207,31 +251,75 @@ BEGIN
 END;
 $$;
 
--- Already archived → XJ410 (strict; archive_agent alone stays idempotent)
+-- Already archived + archive-only → idempotent (archive_agent behavior)
+SELECT * FROM public.update_agent(
+  'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
+  NULL,
+  NULL,
+  true
+);
+
 DO $$
 DECLARE
-  v_sqlstate text;
+  v_archived timestamptz;
 BEGIN
-  BEGIN
-    PERFORM * FROM public.update_agent(
-      'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
-      NULL,
-      NULL,
-      true
-    );
-    RAISE EXCEPTION 'expected already-archived failure';
-  EXCEPTION
-    WHEN OTHERS THEN
-      GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
-      IF v_sqlstate IS DISTINCT FROM 'XJ410' THEN
-        RAISE EXCEPTION 'expected XJ410 for already archived, got %', v_sqlstate;
-      END IF;
-  END;
+  SELECT archived_at INTO v_archived
+  FROM public.agents WHERE id = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
+  IF v_archived IS NULL THEN
+    RAISE EXCEPTION 'idempotent re-archive must keep archived_at';
+  END IF;
 END;
 $$;
 
 -- archive_agent alone remains idempotent
 SELECT public.archive_agent('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2');
+
+-- Archived is read-only for rename/role (p_archive=false)
+DO $$
+DECLARE
+  v_sqlstate text;
+  v_name text;
+  v_area text;
+BEGIN
+  BEGIN
+    PERFORM * FROM public.update_agent(
+      'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
+      'Should Fail',
+      NULL,
+      false
+    );
+    RAISE EXCEPTION 'expected XJ410 for rename on archived agent';
+  EXCEPTION
+    WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+      IF v_sqlstate IS DISTINCT FROM 'XJ410' THEN
+        RAISE EXCEPTION 'expected XJ410 for archived rename, got %', v_sqlstate;
+      END IF;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.update_agent(
+      'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
+      NULL,
+      '新角色',
+      false
+    );
+    RAISE EXCEPTION 'expected XJ410 for area change on archived agent';
+  EXCEPTION
+    WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+      IF v_sqlstate IS DISTINCT FROM 'XJ410' THEN
+        RAISE EXCEPTION 'expected XJ410 for archived area, got %', v_sqlstate;
+      END IF;
+  END;
+
+  SELECT name, area INTO v_name, v_area
+  FROM public.agents WHERE id = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
+  IF v_name IS DISTINCT FROM 'Archive Only' OR v_area IS DISTINCT FROM '财务' THEN
+    RAISE EXCEPTION 'archived read-only must not change name/area';
+  END IF;
+END;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 3) Rename + archive together
@@ -315,7 +403,6 @@ VALUES (
 INSERT INTO public.dashboard_writers (category, agent_id)
 VALUES ('goals', 'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4');
 
--- Force archive_agent's DELETE dashboard_writers step to fail mid-flight.
 CREATE OR REPLACE FUNCTION public._update_agent_test_boom()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -389,15 +476,24 @@ DROP TRIGGER update_agent_test_boom_writers ON public.dashboard_writers;
 DROP FUNCTION public._update_agent_test_boom();
 
 -- ---------------------------------------------------------------------------
--- Validation: empty / whitespace name or area, missing agent, nothing to do
+-- Validation: empty name, length limits (XJ422), missing agent, nothing to do
 -- ---------------------------------------------------------------------------
+INSERT INTO public.agents (id, slug, name, area)
+VALUES (
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+  'update-atomic-limits',
+  'Limit Agent',
+  'ops'
+);
+
 DO $$
 DECLARE
   v_sqlstate text;
+  v_long text := repeat('x', 101);
 BEGIN
   BEGIN
     PERFORM * FROM public.update_agent(
-      'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
+      'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
       '   ',
       NULL,
       false
@@ -413,23 +509,47 @@ BEGIN
 
   BEGIN
     PERFORM * FROM public.update_agent(
-      'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
+      'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+      v_long,
       NULL,
-      '   ',
       false
     );
-    RAISE EXCEPTION 'expected empty area failure';
+    RAISE EXCEPTION 'expected name length failure';
   EXCEPTION
     WHEN OTHERS THEN
       GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
-      IF v_sqlstate IS DISTINCT FROM 'XJ400' THEN
-        RAISE EXCEPTION 'expected XJ400 for empty area, got %', v_sqlstate;
+      IF v_sqlstate IS DISTINCT FROM 'XJ422' THEN
+        RAISE EXCEPTION 'expected XJ422 for long name, got %', v_sqlstate;
       END IF;
   END;
 
   BEGIN
     PERFORM * FROM public.update_agent(
-      'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1',
+      'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+      NULL,
+      v_long,
+      false
+    );
+    RAISE EXCEPTION 'expected area length failure';
+  EXCEPTION
+    WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+      IF v_sqlstate IS DISTINCT FROM 'XJ422' THEN
+        RAISE EXCEPTION 'expected XJ422 for long area, got %', v_sqlstate;
+      END IF;
+  END;
+
+  -- Exactly 100 chars OK
+  PERFORM * FROM public.update_agent(
+    'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
+    repeat('n', 100),
+    repeat('a', 100),
+    false
+  );
+
+  BEGIN
+    PERFORM * FROM public.update_agent(
+      'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
       NULL,
       NULL,
       false
@@ -460,5 +580,7 @@ BEGIN
   END;
 END;
 $$;
+
+SELECT 'OK agent_update_atomic' AS ok;
 
 ROLLBACK;
