@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { agentAccentSlot, agentSealChar } from "@/lib/agent-role-style";
+import { agentAccentSlot } from "@/lib/agent-role-style";
 import type { SisterCard } from "@/lib/read/data";
+import { AgentSealAvatar } from "./AgentSealAvatar";
 
 export function AgentSealCard({ card }: { card: SisterCard }) {
   const { agent } = card;
-  const seal = agentSealChar(agent.name);
   const accent = agentAccentSlot(agent.sort_order, agent.id);
 
   return (
@@ -14,9 +14,7 @@ export function AgentSealCard({ card }: { card: SisterCard }) {
       data-accent={accent}
     >
       <span className={"qj-sealCardAccent"} aria-hidden="true" />
-      <span className={"qj-sealAvatar"} aria-hidden="true">
-        {seal}
-      </span>
+      <AgentSealAvatar name={agent.name} sortOrder={agent.sort_order} />
       <h3 className={"qj-sealName"}>{agent.name}</h3>
       <p className={"qj-sealRole"}>{agent.area || "未设领域"}</p>
       <p className={"qj-sealSlug"}>{agent.slug}</p>

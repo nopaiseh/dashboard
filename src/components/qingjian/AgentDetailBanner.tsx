@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { agentAccentSlot, agentSealChar } from "@/lib/agent-role-style";
+import { agentAccentSlot } from "@/lib/agent-role-style";
+import { AgentSealAvatar } from "./AgentSealAvatar";
 
 export function AgentDetailBanner({
   agent,
@@ -16,7 +17,6 @@ export function AgentDetailBanner({
     sort_order: number | null;
   };
 }) {
-  const seal = agentSealChar(agent.name);
   const accent = agentAccentSlot(agent.sort_order, agent.id);
   const bot = agent.bot_id ?? "";
   const truncated =
@@ -35,9 +35,11 @@ export function AgentDetailBanner({
 
   return (
     <header className={"qj-agentBanner"} data-accent={accent}>
-      <span className={"qj-sealAvatar qj-sealAvatarLg"} aria-hidden="true">
-        {seal}
-      </span>
+      <AgentSealAvatar
+        name={agent.name}
+        sortOrder={agent.sort_order}
+        large
+      />
       <div className={"qj-agentBannerText"}>
         <h1 className={"qj-agentBannerName"}>{agent.name}</h1>
         <p className={"qj-agentBannerRole"}>{agent.area || "未设领域"}</p>

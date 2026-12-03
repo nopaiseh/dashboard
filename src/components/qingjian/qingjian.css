@@ -240,11 +240,18 @@
   display: block;
 }
 
-.qj-accountMenu {
+.qj-accountDropdown {
   position: absolute;
   right: 0;
   top: calc(100% + 0.35rem);
   z-index: 50;
+  min-width: 9.5rem;
+  display: grid;
+  gap: 0.15rem;
+  animation: qjAccountMenuIn 140ms ease-out;
+}
+
+.qj-accountMenu {
   min-width: 9.5rem;
   background: var(--qj-surface);
   border: 1px solid var(--qj-line);
@@ -253,7 +260,6 @@
   padding: 0.35rem;
   display: grid;
   gap: 0.15rem;
-  animation: qjAccountMenuIn 140ms ease-out;
 }
 
 .qj-accountMenuItem {
@@ -300,13 +306,15 @@
 }
 
 .qj-accountMenuError {
-  margin: 0.15rem 0.35rem 0.35rem;
-  padding: 0.4rem 0.45rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
   border-radius: 6px;
   background: color-mix(in srgb, var(--qj-danger) 8%, var(--qj-surface));
+  border: 1px solid color-mix(in srgb, var(--qj-danger) 22%, var(--qj-line));
   color: var(--qj-danger);
   font-size: 0.8125rem;
   line-height: 1.35;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
 }
 
 @keyframes qjAccountMenuIn {
@@ -321,7 +329,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qj-accountMenu {
+  .qj-accountDropdown {
     animation: none;
   }
 
@@ -3024,13 +3032,24 @@ details.k-det > summary h2 { margin: 0; }
   background: var(--qj-accent);
 }
 
+.qj-sealAvatarWrap {
+  position: relative;
+  display: inline-flex;
+  margin: 0.35rem 0 0.45rem;
+  flex-shrink: 0;
+}
+
+.qj-agentBanner .qj-sealAvatarWrap {
+  margin: 0;
+}
+
 .qj-sealAvatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin: 0.35rem 0 0.45rem;
+  margin: 0;
   border-radius: 50%;
   border: 1.5px solid var(--qj-accent);
   background: var(--qj-accent-soft);
@@ -3047,6 +3066,38 @@ details.k-det > summary h2 { margin: 0; }
   font-size: 1.45rem;
   margin: 0;
   flex-shrink: 0;
+}
+
+/* sort_order > 8: number badge at seal lower-right */
+.qj-sealBadge {
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.15rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: var(--qj-badge-bg);
+  color: var(--qj-badge-fg);
+  font-family: var(--qj-font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 0 0 1.5px var(--qj-surface);
+}
+
+.qj-sealAvatarLg + .qj-sealBadge,
+.qj-sealAvatarWrap:has(.qj-sealAvatarLg) .qj-sealBadge {
+  min-width: 1.3rem;
+  height: 1.3rem;
+  font-size: 0.6875rem;
+  right: -0.15rem;
+  bottom: -0.1rem;
 }
 
 .qj-sealName {
