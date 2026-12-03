@@ -85,7 +85,7 @@ describe("AccountMenu keyboard helpers", () => {
     );
   });
 
-  it("shows logout failure status in menu", () => {
+  it("shows logout failure status outside role=menu", () => {
     const html = renderToStaticMarkup(
       createElement(AccountMenu, {
         initiallyOpen: true,
@@ -95,7 +95,9 @@ describe("AccountMenu keyboard helpers", () => {
       }),
     );
     expect(html).toContain(LOGOUT_FAILED);
-    expect(html).toContain('role="status"');
+    expect(html).toMatch(
+      /role="menu"[\s\S]*?<\/div><p[^>]*role="status"[^>]*aria-live="polite"/,
+    );
   });
 
   it("shows initial letter when provided", () => {

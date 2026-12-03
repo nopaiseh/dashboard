@@ -64,8 +64,7 @@ WHERE token_id IN (
     'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
     'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
     'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
-    'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
-    'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
+    'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5'
   )
   OR id IN (
     'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1',
@@ -80,8 +79,7 @@ WHERE agent_id IN (
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
   'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
-  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
-  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5'
 )
 OR id IN (
   'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1',
@@ -95,8 +93,7 @@ WHERE agent_id IN (
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
   'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
-  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
-  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5'
 );
 DELETE FROM public.agents
 WHERE id IN (
@@ -104,8 +101,7 @@ WHERE id IN (
   'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
   'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3',
   'e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4',
-  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5',
-  'e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6'
+  'e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5'
 )
 OR slug LIKE 'update-atomic-%';
 
@@ -251,22 +247,31 @@ BEGIN
 END;
 $$;
 
--- Already archived + archive-only → idempotent (archive_agent behavior)
-SELECT * FROM public.update_agent(
-  'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
-  NULL,
-  NULL,
-  true
-);
-
+-- Already archived + archive-only → idempotent; archived_at timestamp unchanged
 DO $$
 DECLARE
-  v_archived timestamptz;
+  v_before timestamptz;
+  v_after timestamptz;
 BEGIN
-  SELECT archived_at INTO v_archived
+  SELECT archived_at INTO v_before
   FROM public.agents WHERE id = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
-  IF v_archived IS NULL THEN
-    RAISE EXCEPTION 'idempotent re-archive must keep archived_at';
+  IF v_before IS NULL THEN
+    RAISE EXCEPTION 'expected archived_at before re-archive';
+  END IF;
+
+  PERFORM * FROM public.update_agent(
+    'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2',
+    NULL,
+    NULL,
+    true
+  );
+
+  SELECT archived_at INTO v_after
+  FROM public.agents WHERE id = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
+  IF v_after IS DISTINCT FROM v_before THEN
+    RAISE EXCEPTION
+      'idempotent re-archive must keep archived_at unchanged (before %, after %)',
+      v_before, v_after;
   END IF;
 END;
 $$;

@@ -38,6 +38,9 @@ export function ItemList({
             <div className={"qj-itemFoot"}>
               <span>
                 <b>{item.agent_name}</b>
+                {item.agent_archived ? (
+                  <span className={"qj-chip qj-chipWarn"}>已归档</span>
+                ) : null}
               </span>
               {item.due_at ? <span>截止 {formatDueDate(item.due_at)}</span> : null}
               {item.source_url ? (

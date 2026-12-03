@@ -7,6 +7,7 @@ import {
 } from "@/lib/read";
 import { requireRequest } from "@/lib/require-request";
 
+/** Active agents only — for pickers/selectors. Display joins use loadAgentsIncludingArchived. */
 export async function GET() {
   await requireRequest();
   const session = await requireSession();

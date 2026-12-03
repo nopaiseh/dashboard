@@ -9,7 +9,13 @@ import { hashAgentToken } from "@/lib/crypto";
 import { canonicalizeDashboardCategories } from "@/lib/dashboard/categories-hash";
 import {
   AGENT_ARCHIVED_MESSAGE,
+  isPgArchived,
+  isPgBadRequest,
+  isPgNotFound,
+  isPgValidation,
   PG_ARCHIVED,
+  xj422ToZodFlatten,
+  type ZodFlattenLike,
 } from "@/lib/pg-errors";
 import type {
   AgentTokenListItem,
@@ -250,6 +256,75 @@ export async function createAgentRow(
   };
 }
 
+type PatchAgentAuditAction =
+  | "patch_agent"
+  | "patch_agent_bot_id"
+  | "archive_agent"
+  | "unarchive_agent";
+
+type PatchAgentFail = {
+  ok: false;
+  status: number;
+  error: string;
+  details?: ZodFlattenLike;
+};
+
+function mapUpdateAgentRpcError(error: {
+  code?: string;
+  message?: string;
+}): PatchAgentFail {
+  if (isPgNotFound(error)) {
+    return { ok: false, status: 404, error: "agent not found" };
+  }
+  if (isPgArchived(error)) {
+    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
+  }
+  if (isPgValidation(error)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "invalid body",
+      details: xj422ToZodFlatten(error.message),
+    };
+  }
+  if (isPgBadRequest(error)) {
+    return {
+      ok: false,
+      status: 400,
+      error: error.message?.trim() || "invalid body",
+    };
+  }
+  return { ok: false, status: 500, error: "failed to update agent" };
+}
+
+function agentFromRow(row: {
+  id: string;
+  slug: string;
+  name: string;
+  area: string;
+  bot_id: string | null;
+  created_at: string;
+  archived_at?: string | null;
+  sort_order?: number | null;
+}): Omit<AgentWithTokens, "tokens"> {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    area: row.area,
+    bot_id: row.bot_id,
+    created_at: row.created_at,
+    archived_at: row.archived_at ?? null,
+    sort_order: row.sort_order ?? null,
+  };
+}
+
+/**
+ * PATCH agent profile: name/area (+ optional archive) via update_agent RPC
+ * so rename/role + soft-archive stay one transaction. bot_id remains a
+ * table update; unarchive uses unarchive_agent. Trim name/area in JS first
+ * (String.prototype.trim) before calling the RPC.
+ */
 export async function patchAgentProfile(
   supabase: SupabaseClient,
   input: {
@@ -263,11 +338,9 @@ export async function patchAgentProfile(
   | {
       ok: true;
       agent: Omit<AgentWithTokens, "tokens">;
-      auditActions: Array<
-        "patch_agent" | "patch_agent_bot_id" | "archive_agent" | "unarchive_agent"
-      >;
+      auditActions: PatchAgentAuditAction[];
     }
-  | { ok: false; status: number; error: string }
+  | PatchAgentFail
 > {
   const { data: existing, error: loadError } = await supabase
     .from("agents")
@@ -281,69 +354,64 @@ export async function patchAgentProfile(
     return { ok: false, status: 404, error: "agent not found" };
   }
 
-  const patch: {
-    name?: string;
-    area?: string;
-    bot_id?: string | null;
-  } = {};
-  const auditActions: Array<
-    "patch_agent" | "patch_agent_bot_id" | "archive_agent" | "unarchive_agent"
-  > = [];
+  // Trim before RPC (also strips tab/newline/NBSP/full-width space).
+  const trimmedName =
+    input.name !== undefined ? String.prototype.trim.call(input.name) : undefined;
+  const trimmedArea =
+    input.area !== undefined ? String.prototype.trim.call(input.area) : undefined;
 
-  if (input.name !== undefined && input.name !== existing.name) {
-    patch.name = input.name;
+  const auditActions: PatchAgentAuditAction[] = [];
+
+  let wantName: string | undefined;
+  let wantArea: string | undefined;
+  if (trimmedName !== undefined && trimmedName !== existing.name) {
+    wantName = trimmedName;
   }
-  if (input.area !== undefined && input.area !== existing.area) {
-    patch.area = input.area;
+  if (trimmedArea !== undefined && trimmedArea !== existing.area) {
+    wantArea = trimmedArea;
   }
+
+  let botIdPatch: string | null | undefined;
   if (input.bot_id !== undefined) {
     const nextBot = input.bot_id;
     const prevBot = existing.bot_id ?? null;
     if (nextBot !== prevBot) {
-      patch.bot_id = nextBot;
+      botIdPatch = nextBot;
       auditActions.push("patch_agent_bot_id");
     }
   }
 
-  if (patch.name !== undefined || patch.area !== undefined) {
-    auditActions.push("patch_agent");
-  }
-
-  let archiveAction:
-    | "archive_agent"
-    | "unarchive_agent"
-    | null = null;
+  const currentlyArchived = existing.archived_at != null;
+  let wantArchive = false;
+  let wantUnarchive = false;
   if (input.archived !== undefined) {
-    const currentlyArchived = existing.archived_at != null;
     if (input.archived && !currentlyArchived) {
-      archiveAction = "archive_agent";
+      wantArchive = true;
     } else if (!input.archived && currentlyArchived) {
-      archiveAction = "unarchive_agent";
+      wantUnarchive = true;
     }
   }
 
-  if (Object.keys(patch).length === 0 && archiveAction == null) {
+  const useUpdateAgent =
+    wantName !== undefined || wantArea !== undefined || wantArchive;
+
+  if (
+    !useUpdateAgent &&
+    !wantUnarchive &&
+    botIdPatch === undefined
+  ) {
     return {
       ok: true,
-      agent: {
-        id: existing.id,
-        slug: existing.slug,
-        name: existing.name,
-        area: existing.area,
-        bot_id: existing.bot_id,
-        created_at: existing.created_at,
-        archived_at: existing.archived_at ?? null,
-        sort_order: existing.sort_order ?? null,
-      },
+      agent: agentFromRow(existing),
       auditActions: [],
     };
   }
 
-  // Profile fields (name/area/bot_id) via table update.
-  if (Object.keys(patch).length > 0) {
+  // bot_id is outside update_agent; apply before profile/archive RPC.
+  if (botIdPatch !== undefined) {
     const { error: updateError } = await supabase
       .from("agents")
-      .update(patch)
+      .update({ bot_id: botIdPatch })
       .eq("id", input.agentId);
     if (updateError) {
       if (updateError.code === "23505") {
@@ -356,58 +424,81 @@ export async function patchAgentProfile(
     }
   }
 
-  // Archive / unarchive via RPC (revokes tokens + clears writers atomically).
-  if (archiveAction) {
-    const { error: archiveError } = await supabase.rpc(archiveAction, {
+  // Unarchive first when combining restore + rename/role in one PATCH.
+  if (wantUnarchive) {
+    const { error: unarchiveError } = await supabase.rpc("unarchive_agent", {
       p_agent_id: input.agentId,
     });
-    if (archiveError) {
-      if (archiveError.code === "23505") {
-        if (archiveError.message?.includes("agents_active_bot_id")) {
-          return { ok: false, status: 409, error: "bot_id already in use" };
-        }
-        return { ok: false, status: 409, error: "conflict" };
-      }
-      if ((archiveError as { code?: string }).code === "XJ404") {
+    if (unarchiveError) {
+      if (isPgNotFound(unarchiveError)) {
         return { ok: false, status: 404, error: "agent not found" };
       }
-      return {
-        ok: false,
-        status: 500,
-        error:
-          archiveAction === "archive_agent"
-            ? "failed to archive agent"
-            : "failed to unarchive agent",
-      };
+      return { ok: false, status: 500, error: "failed to unarchive agent" };
     }
-    auditActions.push(archiveAction);
+    auditActions.push("unarchive_agent");
   }
 
-  const { data: updated, error: reloadError } = await supabase
-    .from("agents")
-    .select(AGENT_LIST_COLUMNS)
-    .eq("id", input.agentId)
-    .maybeSingle();
+  let updatedRow:
+    | {
+        id: string;
+        slug: string;
+        name: string;
+        area: string;
+        bot_id: string | null;
+        created_at: string;
+        archived_at?: string | null;
+        sort_order?: number | null;
+      }
+    | null = null;
 
-  if (reloadError) {
-    return { ok: false, status: 500, error: "failed to load agent" };
+  if (useUpdateAgent) {
+    if (wantName !== undefined || wantArea !== undefined) {
+      auditActions.push("patch_agent");
+    }
+    if (wantArchive) {
+      auditActions.push("archive_agent");
+    }
+
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "update_agent",
+      {
+        p_agent_id: input.agentId,
+        p_name: wantName ?? null,
+        p_area: wantArea !== undefined ? wantArea : null,
+        p_archive: wantArchive,
+      },
+    );
+    if (rpcError) {
+      return mapUpdateAgentRpcError(rpcError);
+    }
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (
+      row &&
+      typeof row === "object" &&
+      typeof (row as { id?: unknown }).id === "string"
+    ) {
+      updatedRow = row as typeof updatedRow & object;
+    }
   }
-  if (!updated) {
-    return { ok: false, status: 404, error: "agent not found" };
+
+  if (!updatedRow) {
+    const { data: reloaded, error: reloadError } = await supabase
+      .from("agents")
+      .select(AGENT_LIST_COLUMNS)
+      .eq("id", input.agentId)
+      .maybeSingle();
+    if (reloadError) {
+      return { ok: false, status: 500, error: "failed to load agent" };
+    }
+    if (!reloaded) {
+      return { ok: false, status: 404, error: "agent not found" };
+    }
+    updatedRow = reloaded;
   }
 
   return {
     ok: true,
-    agent: {
-      id: updated.id,
-      slug: updated.slug,
-      name: updated.name,
-      area: updated.area,
-      bot_id: updated.bot_id,
-      created_at: updated.created_at,
-      archived_at: updated.archived_at ?? null,
-      sort_order: updated.sort_order ?? null,
-    },
+    agent: agentFromRow(updatedRow),
     auditActions,
   };
 }

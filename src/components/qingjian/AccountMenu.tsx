@@ -184,44 +184,55 @@ export function AccountMenu({
     initial && initial.trim() ? initial.trim().slice(0, 1).toUpperCase() : null;
 
   const menuNode = open ? (
-    <div
-      id={menuId}
-      className="qj-accountMenu"
-      role="menu"
-      aria-labelledby={triggerId}
-      onKeyDown={onMenuKeyDown}
-    >
-      <button
-        type="button"
-        role="menuitem"
-        className="qj-accountMenuItem"
-        ref={(el) => {
-          itemRefs.current[0] = el;
-        }}
-        onClick={handleAddDevice}
+    <div className="qj-accountDropdown">
+      <div
+        id={menuId}
+        className="qj-accountMenu"
+        role="menu"
+        aria-labelledby={triggerId}
+        onKeyDown={onMenuKeyDown}
       >
-        {ADD_DEVICE_LABEL}
-      </button>
-      <div className="qj-accountMenuSep" role="separator" />
-      <button
-        type="button"
-        role="menuitem"
-        className="qj-accountMenuItem qj-accountMenuLogout"
-        ref={(el) => {
-          itemRefs.current[1] = el;
-        }}
-        disabled={pending}
-        onClick={() => void handleLogout()}
+        <button
+          type="button"
+          role="menuitem"
+          className="qj-accountMenuItem"
+          ref={(el) => {
+            itemRefs.current[0] = el;
+          }}
+          onClick={handleAddDevice}
+        >
+          {ADD_DEVICE_LABEL}
+        </button>
+        <div className="qj-accountMenuSep" role="separator" />
+        <button
+          type="button"
+          role="menuitem"
+          className="qj-accountMenuItem qj-accountMenuLogout"
+          ref={(el) => {
+            itemRefs.current[1] = el;
+          }}
+          disabled={pending}
+          onClick={() => void handleLogout()}
+        >
+          {pending ? "登出中…" : LOGOUT_LABEL}
+        </button>
+      </div>
+      {/* Outside role=menu so SRs announce and menu semantics stay valid. */}
+      <p
+        className={
+          error ? "qj-accountMenuError" : "qj-visuallyHidden"
+        }
+        role="status"
+        aria-live="polite"
       >
-        {pending ? "登出中…" : LOGOUT_LABEL}
-      </button>
-      {error ? (
-        <p className="qj-accountMenuError" role="status">
-          {error}
-        </p>
-      ) : null}
+        {error ?? ""}
+      </p>
     </div>
-  ) : null;
+  ) : (
+    <p className="qj-visuallyHidden" role="status" aria-live="polite">
+      {error ?? ""}
+    </p>
+  );
 
   void disablePortal;
 

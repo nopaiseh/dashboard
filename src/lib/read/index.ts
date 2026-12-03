@@ -9,6 +9,7 @@ export { isValidUuid } from "@/lib/read/ids";
 export { hasInvalidatedApproval } from "@/lib/read/invalidation";
 export {
   loadAgents,
+  loadAgentsIncludingArchived,
   loadAllItems,
   loadCounts,
   loadDashboard,

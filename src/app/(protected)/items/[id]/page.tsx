@@ -10,7 +10,11 @@ import {
   StatusChip,
   WarnChip,
 } from "@/components/qingjian/StatusChip";
-import { isValidUuid, loadAgents, loadItemDetail } from "@/lib/read";
+import {
+  isValidUuid,
+  loadAgentsIncludingArchived,
+  loadItemDetail,
+} from "@/lib/read";
 import { formatDueDate, formatShortDate } from "@/lib/ui/format";
 import { INVALIDATED_APPROVAL_LABEL } from "@/lib/ui/labels";
 import { loadShellData, withUiReadGuard } from "@/lib/ui/page-helpers";
@@ -27,15 +31,21 @@ export default async function ItemDetailPage({ params }: PageProps) {
   }
 
   return withUiReadGuard(async () => {
+    // Include archived agents so history / assignee labels still resolve.
     const [{ siteName, counts }, detail, agents] = await Promise.all([
       loadShellData(),
       loadItemDetail(id),
-      loadAgents(),
+      loadAgentsIncludingArchived(),
     ]);
     if (!detail) notFound();
 
     const { item, events } = detail;
-    const agentNameById = new Map(agents.map((a) => [a.id, a.name]));
+    const agentById = new Map(
+      agents.map((a) => [
+        a.id,
+        { name: a.name, archived: a.archived_at != null },
+      ]),
+    );
     const optionLabelByKey = new Map(
       (item.options ?? []).map((o) => [o.key, o.label]),
     );
@@ -69,6 +79,9 @@ export default async function ItemDetailPage({ params }: PageProps) {
             <span>
               <span className={"qj-lbl"}>负责</span>
               {item.agent_name}
+              {item.agent_archived ? (
+                <span className={"qj-chip qj-chipWarn"}>已归档</span>
+              ) : null}
             </span>
             {item.due_at ? (
               <span>
@@ -94,7 +107,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
 
           <EventTimeline
             events={events}
-            agentNameById={agentNameById}
+            agentById={agentById}
             optionLabelByKey={optionLabelByKey}
           />
         </article>

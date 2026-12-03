@@ -124,7 +124,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     archived: parsed.data.archived,
   });
   if (!updated.ok) {
-    return jsonError(updated.status, updated.error);
+    return jsonError(
+      updated.status,
+      updated.error,
+      updated.details ? { details: updated.details } : undefined,
+    );
   }
 
   for (const action of updated.auditActions) {

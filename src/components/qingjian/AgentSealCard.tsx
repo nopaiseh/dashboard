@@ -1,25 +1,33 @@
 import Link from "next/link";
-import { agentAccentSlot, agentSealChar } from "@/lib/agent-role-style";
+import { agentAccentSlot } from "@/lib/agent-role-style";
 import type { SisterCard } from "@/lib/read/data";
+import { AgentSealAvatar } from "./AgentSealAvatar";
 
 export function AgentSealCard({ card }: { card: SisterCard }) {
   const { agent } = card;
-  const seal = agentSealChar(agent.name);
   const accent = agentAccentSlot(agent.sort_order, agent.id);
+  const archived = agent.archived_at != null;
 
   return (
     <Link
       href={`/agents/${agent.id}`}
       className={"qj-sealCard"}
       data-accent={accent}
+      data-state={archived ? "archived" : undefined}
     >
       <span className={"qj-sealCardAccent"} aria-hidden="true" />
-      <span className={"qj-sealAvatar"} aria-hidden="true">
-        {seal}
-      </span>
+      <AgentSealAvatar name={agent.name} sortOrder={agent.sort_order} />
       <h3 className={"qj-sealName"}>{agent.name}</h3>
       <p className={"qj-sealRole"}>{agent.area || "未设领域"}</p>
-      <p className={"qj-sealSlug"}>{agent.slug}</p>
+      <p className={"qj-sealSlug"}>
+        {agent.slug}
+        {archived ? (
+          <>
+            {" "}
+            <span className={"qj-chip qj-chipWarn"}>已归档</span>
+          </>
+        ) : null}
+      </p>
       <dl className={"qj-sealStats"}>
         <div
           className={
