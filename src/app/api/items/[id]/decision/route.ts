@@ -63,17 +63,24 @@ export async function POST(request: Request, context: RouteContext) {
   const credentialId = stepUp.credentialId;
   const verifiedAt = new Date().toISOString();
 
+  // Inner-join active agents so archived agents' items 404 like GET /items/:id.
   const { data: item, error: itemError } = await supabase
     .from("items")
-    .select("*")
+    .select("*, agents!inner(archived_at)")
     .eq("id", id)
+    .is("agents.archived_at", null)
     .maybeSingle();
 
   if (itemError || !item) {
     return jsonError(404, "item not found");
   }
 
-  const typed = decryptItemSensitiveFields(item as ItemRow);
+  const { agents: _agentsJoin, ...itemRow } = item as ItemRow & {
+    agents?: unknown;
+  };
+  void _agentsJoin;
+
+  const typed = decryptItemSensitiveFields(itemRow as ItemRow);
   if (typed.decrypt_failed) {
     return jsonError(422, "item fields could not be decrypted");
   }

@@ -15,6 +15,7 @@ import {
   getInviteLinkHint,
 } from "@/lib/ui/device-invite";
 import { ADD_DEVICE_ISSUE_ERROR } from "@/lib/ui/labels";
+import { applyOverlayBackgroundInert } from "@/lib/ui/overlay-inert";
 import { issueRegisterInviteWithPasskey, PasskeyError } from "@/lib/ui/passkey-client";
 import { FingerprintIcon } from "./FingerprintIcon";
 
@@ -68,6 +69,10 @@ export function AddDevicePanel({
         ? document.activeElement
         : null;
     (copyRef.current ?? closeRef.current)?.focus();
+    const overlayCandidate = dialogRef.current?.closest(".qj-overlay");
+    const overlayEl =
+      overlayCandidate instanceof HTMLElement ? overlayCandidate : null;
+    const clearInert = applyOverlayBackgroundInert(true, overlayEl);
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && !pendingRef.current) {
         e.preventDefault();
@@ -95,6 +100,7 @@ export function AddDevicePanel({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      clearInert();
       prevFocusRef.current?.focus?.();
     };
   }, [open]);

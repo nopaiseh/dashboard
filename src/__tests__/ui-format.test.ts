@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDueDate,
   formatHeaderDate,
+  formatMonthDay,
   formatShortDate,
   isHttpsUrl,
   progressPercent,
@@ -32,6 +33,11 @@ describe("ui format", () => {
     expect(formatShortDate("2026-11-26T11:20:00+08:00", now)).toMatch(/^今天/);
     expect(formatShortDate("2026-11-25T21:14:00+08:00", now)).toMatch(/^昨天/);
     expect(formatDueDate("2026-11-26T23:00:00+08:00", now)).toBe("今天");
+  });
+
+  it("formats archive month-day without「今天」", () => {
+    expect(formatMonthDay("2026-12-01T08:00:00.000Z")).toMatch(/^\d+月\d+日$/);
+    expect(formatMonthDay("2026-11-26T04:00:00.000Z")).toMatch(/11月26日/);
   });
 
   it("only treats https as clickable source urls", () => {

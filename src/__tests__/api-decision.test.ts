@@ -53,30 +53,53 @@ describe("decision API", () => {
 
     vi.doMock("@/lib/supabase/server", () => ({
       getServiceClient: () => ({
-        from: () => ({
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: {
-                  id: "22222222-2222-4222-8222-222222222222",
-                  kind: "approval",
-                  status: "open",
-                  content_hash: hash,
-                  options: [{ key: "yes", label: "Yes" }],
-                  title: sealed.title,
-                  body: sealed.body,
-                  source_url: null,
-                },
-                error: null,
+        from: (table: string) => {
+          if (table === "items") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  is: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: "22222222-2222-4222-8222-222222222222",
+                        kind: "approval",
+                        status: "open",
+                        content_hash: hash,
+                        options: [{ key: "yes", label: "Yes" }],
+                        title: sealed.title,
+                        body: sealed.body,
+                        source_url: null,
+                        agents: { archived_at: null },
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: "cred",
+                    credential_id: "cred",
+                    public_key: "pk",
+                    counter: 1,
+                    transports: [],
+                  },
+                  error: null,
+                }),
               }),
             }),
-          }),
-          update: () => ({
-            eq: () => ({
-              lt: () => Promise.resolve({ error: null }),
+            update: () => ({
+              eq: () => ({
+                lt: () => Promise.resolve({ error: null }),
+              }),
             }),
-          }),
-        }),
+          };
+        },
         rpc: vi.fn(),
       }),
     }));
@@ -139,27 +162,50 @@ describe("decision API", () => {
 
     vi.doMock("@/lib/supabase/server", () => ({
       getServiceClient: () => ({
-        from: () => ({
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: {
-                  id: "22222222-2222-4222-8222-222222222222",
-                  kind: "approval",
-                  status: "open",
-                  content_hash: hash,
-                  options: [{ key: "yes", label: "Yes" }],
-                },
-                error: null,
+        from: (table: string) => {
+          if (table === "items") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  is: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: "22222222-2222-4222-8222-222222222222",
+                        kind: "approval",
+                        status: "open",
+                        content_hash: hash,
+                        options: [{ key: "yes", label: "Yes" }],
+                        agents: { archived_at: null },
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: "cred",
+                    credential_id: "cred",
+                    public_key: "pk",
+                    counter: 1,
+                    transports: [],
+                  },
+                  error: null,
+                }),
               }),
             }),
-          }),
-          update: () => ({
-            eq: () => ({
-              lt: () => Promise.resolve({ error: null }),
+            update: () => ({
+              eq: () => ({
+                lt: () => Promise.resolve({ error: null }),
+              }),
             }),
-          }),
-        }),
+          };
+        },
         rpc,
       }),
     }));

@@ -76,29 +76,31 @@ describe("read data layer", () => {
     };
     const from = vi.fn((table: string) => {
       if (table === "items") {
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => terminal,
-              order: terminal.order,
-            }),
-          }),
-        };
+        const q: Record<string, unknown> = {};
+        q.select = () => q;
+        q.eq = () => q;
+        q.in = () => q;
+        q.order = terminal.order;
+        return q;
       }
       if (table === "agents") {
         return {
-          select: async () => ({
-            data: [
-              {
-                id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                slug: "a",
-                name: "A",
-                area: "",
-                bot_id: null,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ],
-            error: null,
+          select: () => ({
+            is: async () => ({
+              data: [
+                {
+                  id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  slug: "a",
+                  name: "A",
+                  area: "",
+                  bot_id: null,
+                  created_at: "2026-01-01T00:00:00.000Z",
+                  archived_at: null,
+                  sort_order: 1,
+                },
+              ],
+              error: null,
+            }),
           }),
         };
       }
@@ -135,14 +137,37 @@ describe("read data layer", () => {
     }));
     vi.doMock("@/lib/supabase/server", () => ({
       getServiceClient: () => ({
-        from: () => ({
-          select: () => ({
-            order: async () => ({
-              data: null,
-              error: { message: "permission denied" },
-            }),
-          }),
-        }),
+        from: (table: string) => {
+          if (table === "agents") {
+            return {
+              select: () => ({
+                is: async () => ({
+                  data: [
+                    {
+                      id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                      slug: "a",
+                      name: "A",
+                      area: "",
+                      bot_id: null,
+                      created_at: "2026-01-01T00:00:00.000Z",
+                      archived_at: null,
+                      sort_order: 1,
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+            };
+          }
+          const q: Record<string, unknown> = {};
+          q.select = () => q;
+          q.in = () => q;
+          q.order = async () => ({
+            data: null,
+            error: { message: "permission denied" },
+          });
+          return q;
+        },
       }),
     }));
 
@@ -230,18 +255,22 @@ describe("read data layer", () => {
       }
       if (table === "agents") {
         return {
-          select: async () => ({
-            data: [
-              {
-                id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                slug: "a",
-                name: "A",
-                area: "",
-                bot_id: null,
-                created_at: "2026-01-01T00:00:00.000Z",
-              },
-            ],
-            error: null,
+          select: () => ({
+            is: async () => ({
+              data: [
+                {
+                  id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                  slug: "a",
+                  name: "A",
+                  area: "",
+                  bot_id: null,
+                  created_at: "2026-01-01T00:00:00.000Z",
+                  archived_at: null,
+                  sort_order: 1,
+                },
+              ],
+              error: null,
+            }),
           }),
         };
       }

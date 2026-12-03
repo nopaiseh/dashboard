@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/auth-guard";
 import { decryptItemsSensitiveFields } from "@/lib/crypto/fields";
 import { jsonError, jsonOk } from "@/lib/http";
+import { loadActiveAgentIds } from "@/lib/read";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { ItemRow } from "@/lib/types";
 import {
@@ -30,14 +31,24 @@ export async function GET(request: Request) {
   }
   const { kind, agent, status } = parsed.data;
 
+  const activeAgentIds = await loadActiveAgentIds();
+  if (activeAgentIds.length === 0) {
+    return jsonOk({ items: [] });
+  }
+
+  // If a specific agent is requested, it must still be active.
+  if (agent && !activeAgentIds.includes(agent)) {
+    return jsonOk({ items: [] });
+  }
+
   const supabase = getServiceClient();
   let query = supabase
     .from("items")
     .select("*")
+    .in("agent_id", agent ? [agent] : activeAgentIds)
     .order("last_activity_at", { ascending: false });
 
   if (kind) query = query.eq("kind", kind);
-  if (agent) query = query.eq("agent_id", agent);
   if (status) query = query.eq("status", status);
 
   const { data, error } = await query;

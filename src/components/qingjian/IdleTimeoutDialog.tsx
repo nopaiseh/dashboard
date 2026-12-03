@@ -17,6 +17,7 @@ import {
   IDLE_TIMEOUT_BODY_ABSOLUTE,
   IDLE_TIMEOUT_TITLE,
 } from "@/lib/ui/labels";
+import { applyOverlayBackgroundInert } from "@/lib/ui/overlay-inert";
 import {
   formatCountdown,
   shouldAnnounceCountdown,
@@ -95,6 +96,10 @@ export function IdleTimeoutDialog({
         ? document.activeElement
         : null;
     queueMicrotask(() => continueRef.current?.focus());
+    const overlayCandidate = dialogRef.current?.closest(".qj-overlay");
+    const overlayEl =
+      overlayCandidate instanceof HTMLElement ? overlayCandidate : null;
+    const clearInert = applyOverlayBackgroundInert(true, overlayEl);
 
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -124,6 +129,7 @@ export function IdleTimeoutDialog({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      clearInert();
       previouslyFocused.current?.focus?.();
     };
   }, [open]);

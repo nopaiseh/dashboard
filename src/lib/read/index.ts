@@ -8,6 +8,9 @@ export { HOLD_IDLE_DAYS, heldCutoffIso, isHeldItem } from "@/lib/read/held";
 export { isValidUuid } from "@/lib/read/ids";
 export { hasInvalidatedApproval } from "@/lib/read/invalidation";
 export {
+  filterItemsForActiveAgents,
+  listArchivedAgents,
+  loadActiveAgentIds,
   loadAgents,
   loadAllItems,
   loadCounts,

@@ -125,11 +125,38 @@ function resultReadFlag(
   return item.result_read_at != null;
 }
 
+/** Active (non-archived) agents only — used to hide archived agents' items. */
 async function loadAgentsMap(): Promise<Map<string, AgentRow>> {
   const supabase = getServiceClient();
-  const { data, error } = await supabase.from("agents").select(AGENT_COLUMNS);
+  const { data, error } = await supabase
+    .from("agents")
+    .select(AGENT_COLUMNS)
+    .is("archived_at", null);
   assertNoError("failed to load agents map", error, "agents");
-  return new Map(((data ?? []) as AgentRow[]).map((a) => [a.id, a]));
+  return new Map(
+    ((data ?? []) as AgentRow[]).map((a) => [
+      a.id,
+      {
+        ...a,
+        archived_at: a.archived_at ?? null,
+        sort_order: a.sort_order ?? null,
+      },
+    ]),
+  );
+}
+
+/** Drop items whose agent is archived / missing from the active agents map. */
+export function filterItemsForActiveAgents<T extends { agent_id: string }>(
+  items: T[],
+  agents: Map<string, AgentRow>,
+): T[] {
+  return items.filter((item) => agents.has(item.agent_id));
+}
+
+/** Active agent ids for `.in("agent_id", …)` item scoping (excludes archived). */
+export async function loadActiveAgentIds(): Promise<string[]> {
+  const agents = await loadAgentsMap();
+  return Array.from(agents.keys());
 }
 
 function attachMeta(
@@ -149,6 +176,14 @@ function attachMeta(
       decrypt_failed: item.decrypt_failed === true ? true : undefined,
     };
   });
+}
+
+async function metaForScopedItems(
+  items: ItemRow[],
+  agents: Map<string, AgentRow>,
+): Promise<ItemWithMeta[]> {
+  const invalidated = await findInvalidatedApprovalIds(items);
+  return attachMeta(items, agents, invalidated);
 }
 
 async function findInvalidatedApprovalIds(
@@ -197,35 +232,47 @@ async function findInvalidatedApprovalIds(
   return out;
 }
 
-async function countOpenByKind(kind: ItemKind): Promise<number> {
+async function countOpenByKind(
+  kind: ItemKind,
+  activeAgentIds: string[],
+): Promise<number> {
+  if (activeAgentIds.length === 0) return 0;
   const supabase = getServiceClient();
   const { count, error } = await supabase
     .from("items")
     .select("id", { count: "exact", head: true })
     .eq("status", "open")
-    .eq("kind", kind);
+    .eq("kind", kind)
+    .in("agent_id", activeAgentIds);
   assertNoError(`failed to count open ${kind}`, error, "items");
   return count ?? 0;
 }
 
-async function countHeld(now: Date): Promise<number> {
+async function countHeld(now: Date, activeAgentIds: string[]): Promise<number> {
+  if (activeAgentIds.length === 0) return 0;
   const supabase = getServiceClient();
   const cutoff = heldCutoffIso(now);
   const { count, error } = await supabase
     .from("items")
     .select("id", { count: "exact", head: true })
     .eq("status", "open")
-    .lt("last_activity_at", cutoff);
+    .lt("last_activity_at", cutoff)
+    .in("agent_id", activeAgentIds);
   assertNoError("failed to count held items", error, "items");
   return count ?? 0;
 }
 
 export async function loadAllItems(): Promise<ItemRow[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
   const { data, error } = await supabase
     .from("items")
     .select(ITEM_COLUMNS)
+    .in("agent_id", activeAgentIds)
     .order("last_activity_at", { ascending: false });
   assertNoError("failed to load items", error, "items");
   return decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
@@ -236,23 +283,31 @@ export async function loadItemsByKind(
   status?: ItemStatus,
 ): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
-  let query = supabase.from("items").select(ITEM_COLUMNS).eq("kind", kind);
+  let query = supabase
+    .from("items")
+    .select(ITEM_COLUMNS)
+    .eq("kind", kind)
+    .in("agent_id", activeAgentIds);
   if (status) query = query.eq("status", status);
   const { data, error } = await query.order("last_activity_at", {
     ascending: false,
   });
   assertNoError(`failed to load items kind=${kind}`, error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  const [agents, invalidated] = await Promise.all([
-    loadAgentsMap(),
-    findInvalidatedApprovalIds(items),
-  ]);
-  return attachMeta(items, agents, invalidated);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadHeldItems(): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
   const cutoff = heldCutoffIso();
   const { data, error } = await supabase
@@ -260,42 +315,43 @@ export async function loadHeldItems(): Promise<ItemWithMeta[]> {
     .select(ITEM_COLUMNS)
     .eq("status", "open")
     .lt("last_activity_at", cutoff)
+    .in("agent_id", activeAgentIds)
     .order("last_activity_at", { ascending: false });
   assertNoError("failed to load held items", error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  const [agents, invalidated] = await Promise.all([
-    loadAgentsMap(),
-    findInvalidatedApprovalIds(items),
-  ]);
-  return attachMeta(items, agents, invalidated);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadOpenApprovals(limit = 20): Promise<ItemWithMeta[]> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
+  if (activeAgentIds.length === 0) return [];
+
   const supabase = getServiceClient();
+  // Scope to active agents before limit so archived rows cannot eat slots.
   const { data, error } = await supabase
     .from("items")
     .select(ITEM_COLUMNS)
     .eq("kind", "approval")
     .eq("status", "open")
+    .in("agent_id", activeAgentIds)
     .order("last_activity_at", { ascending: false })
     .limit(limit);
   assertNoError("failed to load open approvals", error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
-  const [agents, invalidated] = await Promise.all([
-    loadAgentsMap(),
-    findInvalidatedApprovalIds(items),
-  ]);
-  return attachMeta(items, agents, invalidated);
+  return metaForScopedItems(items, agents);
 }
 
 export async function loadCounts(now: Date = new Date()): Promise<Counts> {
   await ensureSession();
+  const agents = await loadAgentsMap();
+  const activeAgentIds = Array.from(agents.keys());
   const [approval, todo, waiting, held] = await Promise.all([
-    countOpenByKind("approval"),
-    countOpenByKind("todo"),
-    countOpenByKind("waiting"),
-    countHeld(now),
+    countOpenByKind("approval", activeAgentIds),
+    countOpenByKind("todo", activeAgentIds),
+    countOpenByKind("waiting", activeAgentIds),
+    countHeld(now, activeAgentIds),
   ]);
   return {
     approval,
@@ -410,12 +466,16 @@ export async function loadAgents(): Promise<AgentRow[]> {
 export async function loadSisterCards(): Promise<SisterCard[]> {
   await ensureSession();
   const supabase = getServiceClient();
-  const [agents, openRes, writersRes, tokensRes] = await Promise.all([
-    loadAgents(),
-    supabase
-      .from("items")
-      .select("agent_id, kind, last_activity_at")
-      .eq("status", "open"),
+  const agents = await loadAgents();
+  const activeAgentIds = agents.map((a) => a.id);
+  const [openRes, writersRes, tokensRes] = await Promise.all([
+    activeAgentIds.length === 0
+      ? Promise.resolve({ data: [] as unknown[], error: null })
+      : supabase
+          .from("items")
+          .select("agent_id, kind, last_activity_at")
+          .eq("status", "open")
+          .in("agent_id", activeAgentIds),
     supabase
       .from("dashboard_writers")
       .select("agent_id, category, agents!inner(archived_at)")
@@ -489,6 +549,23 @@ export async function loadSisterCards(): Promise<SisterCard[]> {
   });
 }
 
+/** Archived roster for the agents-page restore sheet (newest first). */
+export async function listArchivedAgents(): Promise<AgentRow[]> {
+  await ensureSession();
+  const supabase = getServiceClient();
+  const { data, error } = await supabase
+    .from("agents")
+    .select(AGENT_COLUMNS)
+    .not("archived_at", "is", null)
+    .order("archived_at", { ascending: false });
+  assertNoError("failed to load archived agents", error, "agents");
+  return ((data ?? []) as AgentRow[]).map((a) => ({
+    ...a,
+    archived_at: a.archived_at ?? null,
+    sort_order: a.sort_order ?? null,
+  }));
+}
+
 export async function loadItemsForAgent(
   agentId: string,
 ): Promise<{ agent: AgentRow; items: ItemWithMeta[] } | null> {
@@ -500,6 +577,7 @@ export async function loadItemsForAgent(
     .from("agents")
     .select(AGENT_COLUMNS)
     .eq("id", agentId)
+    .is("archived_at", null)
     .maybeSingle();
   assertNoError("failed to load agent", agentError, "agents");
   if (!agent) return null;
@@ -535,14 +613,20 @@ export async function loadItemDetail(id: string): Promise<{
   assertNoError("failed to load item", error, "items");
   if (!item) return null;
 
+  const agents = await loadAgentsMap();
+  // Archived (or unknown) agent → treat as missing so /items/:id hits notFound().
+  // Check before decrypt so sealed fields are not processed for hidden items.
+  if (!agents.has((item as ItemRow).agent_id)) {
+    return null;
+  }
+
   const typed = decryptItemSensitiveFields(item as ItemRow);
-  const [eventsRes, agents, invalidated] = await Promise.all([
+  const [eventsRes, invalidated] = await Promise.all([
     supabase
       .from("item_events")
       .select(ITEM_EVENT_PUBLIC_COLUMNS)
       .eq("item_id", id)
       .order("created_at", { ascending: false }),
-    loadAgentsMap(),
     findInvalidatedApprovalIds([typed]),
   ]);
   assertNoError("failed to load item events", eventsRes.error, "item_events");
