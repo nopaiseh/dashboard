@@ -110,11 +110,12 @@ describe("bank block_key whitelist (28 keys + cross category)", () => {
 });
 
 describe("dashboard writers", () => {
-  it("backfill: ordinary cats get all owners; unique cpf → cpf+bank; travel skipped", () => {
+  it("backfill: ordinary cats get all owners; unique cpf → cpf+bank; travel/subscription skipped", () => {
     expect(
       backfillDashboardWriters([
         { category: "cpf", agent_id: AGENT_A },
         { category: "travel", agent_id: AGENT_B },
+        { category: "subscription", agent_id: AGENT_B },
         { category: "bank", agent_id: AGENT_B },
         { category: "ops", agent_id: AGENT_B },
       ]),
@@ -125,13 +126,14 @@ describe("dashboard writers", () => {
     ]);
   });
 
-  it("backfill: multi cpf skips cpf+bank; travel never backfilled", () => {
+  it("backfill: multi cpf skips cpf+bank; travel/subscription never backfilled", () => {
     expect(
       backfillDashboardWriters([
         { category: "cpf", agent_id: AGENT_A },
         { category: "cpf", agent_id: AGENT_B },
         { category: "travel", agent_id: AGENT_A },
         { category: "travel", agent_id: AGENT_B },
+        { category: "subscription", agent_id: AGENT_A },
         { category: "bank", agent_id: AGENT_A },
       ]),
     ).toEqual([]);

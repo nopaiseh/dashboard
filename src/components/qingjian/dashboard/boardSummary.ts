@@ -34,7 +34,11 @@ export function conclusionSummaryFromBlocks(
 ): string | null {
   const keyed = blocks.find((b) => {
     const key = str(b.payload.block_key)?.trim();
-    return key === "cpf_conclusion" || key === "bank_conclusion";
+    return (
+      key === "cpf_conclusion" ||
+      key === "bank_conclusion" ||
+      key === "sub_conclusion"
+    );
   });
   if (keyed) {
     const title = str(keyed.payload.title)?.trim();

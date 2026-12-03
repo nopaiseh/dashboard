@@ -8,7 +8,9 @@ import {
   blockKeyPolicyCategory,
   isBlockKeyAllowedForCategory,
 } from "@/lib/dashboard/block-key-policy";
+import { parseSubscriptionBlockPayload } from "@/lib/dashboard/subscription-validation";
 import { parseTravelBlockPayload } from "@/lib/dashboard/travel-validation";
+import { isSubscriptionBlockKey } from "@/lib/subscription-block-keys";
 import { isTravelBlockKey } from "@/lib/travel-block-keys";
 import {
   dashboardBlockTypeSchema,
@@ -30,7 +32,8 @@ export type EarlyPayloadValidateResult =
  * Fast-fail payload shape before the section row is loaded.
  * - bank block_key → strict bank schema
  * - travel block_key → strict travel schema
- * - otherwise → CPF-oriented schema (status quo for non-bank/travel keys / no key)
+ * - subscription block_key → strict subscription schema
+ * - otherwise → CPF-oriented schema (status quo for non-specialized keys / no key)
  * Category cross-checks still happen in `parseDashboardBlockPayload`.
  */
 export function earlyValidateDashboardPayload(
@@ -56,6 +59,11 @@ export function earlyValidateDashboardPayload(
     if (parsed.ok) return { ok: true };
     return { ok: false, error: parsed.error };
   }
+  if (typeof key === "string" && isSubscriptionBlockKey(key)) {
+    const parsed = parseSubscriptionBlockPayload(blockType, record, key);
+    if (parsed.ok) return { ok: true };
+    return { ok: false, error: parsed.error };
+  }
   // Non-string / unknown keys fail the CPF-oriented enum here.
   const parsed = dashboardPayloadSchemaFor(blockType).safeParse(payload);
   if (!parsed.success) {
@@ -67,6 +75,7 @@ export function earlyValidateDashboardPayload(
 /**
  * - bank partition: strict bank schemas; block_key required and must be a bank key
  * - travel partition: strict travel schemas; block_key required and must be a travel key
+ * - subscription partition: strict subscription schemas; block_key required
  * - cpf / other: existing CPF-oriented schemas; block_key must pass category whitelist
  */
 export function parseDashboardBlockPayload(
@@ -77,7 +86,11 @@ export function parseDashboardBlockPayload(
 ): DashboardPayloadParseResult {
   const policy = blockKeyPolicyCategory(category);
 
-  if (policy === "bank" || policy === "travel") {
+  if (
+    policy === "bank" ||
+    policy === "travel" ||
+    policy === "subscription"
+  ) {
     const keyFromPayload =
       typeof payload === "object" &&
       payload !== null &&
@@ -111,7 +124,10 @@ export function parseDashboardBlockPayload(
     if (policy === "bank") {
       return parseBankBlockPayload(blockType, withKey, blockKey);
     }
-    return parseTravelBlockPayload(blockType, withKey, blockKey);
+    if (policy === "travel") {
+      return parseTravelBlockPayload(blockType, withKey, blockKey);
+    }
+    return parseSubscriptionBlockPayload(blockType, withKey, blockKey);
   }
 
   const parsed = dashboardPayloadSchemaFor(blockType).safeParse(payload);
@@ -139,7 +155,8 @@ export function parseDashboardBlockPayload(
     policy === "cpf" &&
     effectiveKey !== undefined &&
     ((BANK_BLOCK_KEYS as readonly string[]).includes(effectiveKey) ||
-      isTravelBlockKey(effectiveKey))
+      isTravelBlockKey(effectiveKey) ||
+      isSubscriptionBlockKey(effectiveKey))
   ) {
     return { ok: false };
   }

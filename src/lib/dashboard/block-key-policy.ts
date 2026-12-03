@@ -3,6 +3,7 @@
  * - bank → BANK_BLOCK_KEYS only
  * - cpf → CPF_BLOCK_KEYS only
  * - travel → travel_<slot> or travel_<trip>_<slot>
+ * - subscription → SUBSCRIPTION_BLOCK_KEYS only
  * - other categories → status quo (CPF_BLOCK_KEYS if a key is present)
  */
 
@@ -10,11 +11,20 @@ import { BANK_BLOCK_KEYS, isBankBlockKey } from "@/lib/bank-block-keys";
 import { CPF_BLOCK_KEYS } from "@/lib/cpf-block-keys";
 import { normalizeDashboardCategory } from "@/lib/dashboard/category";
 import {
+  isSubscriptionBlockKey,
+  SUBSCRIPTION_BLOCK_KEYS,
+} from "@/lib/subscription-block-keys";
+import {
   isTravelBlockKey,
   TRAVEL_BLOCK_KEYS,
 } from "@/lib/travel-block-keys";
 
-export type BlockKeyPolicyCategory = "bank" | "cpf" | "travel" | "other";
+export type BlockKeyPolicyCategory =
+  | "bank"
+  | "cpf"
+  | "travel"
+  | "subscription"
+  | "other";
 
 export function blockKeyPolicyCategory(
   category: string,
@@ -23,6 +33,7 @@ export function blockKeyPolicyCategory(
   if (n === "bank") return "bank";
   if (n === "cpf") return "cpf";
   if (n === "travel") return "travel";
+  if (n === "subscription") return "subscription";
   return "other";
 }
 
@@ -35,6 +46,8 @@ export function allowedBlockKeysForCategory(
       return BANK_BLOCK_KEYS;
     case "travel":
       return TRAVEL_BLOCK_KEYS;
+    case "subscription":
+      return SUBSCRIPTION_BLOCK_KEYS;
     case "cpf":
     case "other":
       return CPF_BLOCK_KEYS;
@@ -63,4 +76,4 @@ export function isCpfBlockKey(key: string): boolean {
   return (CPF_BLOCK_KEYS as readonly string[]).includes(key);
 }
 
-export { isBankBlockKey, isTravelBlockKey };
+export { isBankBlockKey, isSubscriptionBlockKey, isTravelBlockKey };

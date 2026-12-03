@@ -3,12 +3,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   cpf: "公积金",
   bank: "银行",
   travel: "旅行",
+  subscription: "订阅",
   home: "家居",
 };
 
 export const PINNED_CATEGORY = "cpf";
 export const BANK_CATEGORY = "bank";
 export const TRAVEL_CATEGORY = "travel";
+export const SUBSCRIPTION_CATEGORY = "subscription";
 
 export const PROJECTION_NOTE = "按现行利率计息，未计入利率调整";
 
@@ -33,6 +35,11 @@ export function isBankCategory(category: string): boolean {
 /** 旅行看板走方案 C（侧栏行程 + 顶栏九页签）。 */
 export function isTravelCategory(category: string): boolean {
   return category.trim().toLowerCase() === TRAVEL_CATEGORY;
+}
+
+/** 订阅看板走方案 A 单页纵览（非通用 BlockRenderer）。 */
+export function isSubscriptionCategory(category: string): boolean {
+  return category.trim().toLowerCase() === SUBSCRIPTION_CATEGORY;
 }
 
 export function chartEventLabel(kind: string, fallback?: string): string {
