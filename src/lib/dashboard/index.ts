@@ -58,6 +58,11 @@ export {
 } from "@/lib/dashboard/bank-validation";
 export { parseTravelBlockPayload } from "@/lib/dashboard/travel-validation";
 export {
+  SUB_UNITS,
+  parseSubscriptionBlockPayload,
+  type SubUnit,
+} from "@/lib/dashboard/subscription-validation";
+export {
   DASHBOARD_BLOCK_KEY_CONFLICT_ERROR,
   DASHBOARD_INVALID_PAYLOAD_ERROR,
   DASHBOARD_INVALID_PAYLOAD_ISSUES_MAX,

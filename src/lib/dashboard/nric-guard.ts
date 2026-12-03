@@ -62,6 +62,14 @@ const FORBIDDEN_IDENTIFIER_KEYS = new Set([
   "creditcard",
   "cvv",
   "cvc",
+  // Contact / credential / account identifiers (exact match after normalize).
+  // NOTE: do NOT add bare "phone" — travel packing_emergency uses
+  // emergency[].phone as a legitimate schema field.
+  "email",
+  "mobile",
+  "token",
+  "username",
+  "account",
 ]);
 
 /**

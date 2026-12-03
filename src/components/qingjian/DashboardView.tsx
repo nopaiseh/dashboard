@@ -2,16 +2,19 @@ import type { DashboardReadResult } from "@/lib/dashboard/types";
 import { BlockRenderer } from "./dashboard/BlockRenderer";
 import { BankSection } from "./dashboard/BankSection";
 import { CpfSection } from "./dashboard/CpfSection";
+import { SubscriptionSection } from "./dashboard/SubscriptionSection";
 import { TravelSection } from "./dashboard/TravelSection";
 import { mergeSectionBlocks } from "./dashboard/boardSummary";
 import { parseBankModel } from "./dashboard/parseBankModel";
 import { parseCpfModel } from "./dashboard/parseCpfModel";
+import { parseSubscriptionModel } from "./dashboard/parseSubscriptionModel";
 import { parseTravelModel } from "./dashboard/parseTravelModel";
 import {
   PAGE_EMPTY_TEXT,
   categoryLabel,
   isBankCategory,
   isPinnedCategory,
+  isSubscriptionCategory,
   isTravelCategory,
 } from "./dashboard/labels";
 import {
@@ -33,20 +36,28 @@ export function DashboardView({
   const cpfSections = sections.filter((s) => isPinnedCategory(s.category));
   const bankSections = sections.filter((s) => isBankCategory(s.category));
   const travelSections = sections.filter((s) => isTravelCategory(s.category));
+  const subscriptionSections = sections.filter((s) =>
+    isSubscriptionCategory(s.category),
+  );
   const otherSections = sections.filter(
     (s) =>
       !isPinnedCategory(s.category) &&
       !isBankCategory(s.category) &&
-      !isTravelCategory(s.category),
+      !isTravelCategory(s.category) &&
+      !isSubscriptionCategory(s.category),
   );
   // Merge partitions so keyed blocks are visible across agents.
   const mergedCpf = mergeSectionBlocks(cpfSections);
   const mergedBank = mergeSectionBlocks(bankSections);
   const mergedTravel = mergeSectionBlocks(travelSections);
+  const mergedSubscription = mergeSectionBlocks(subscriptionSections);
 
   return (
     <div className={"qj-dash"}>
-      {sampleMode && !mergedBank && !mergedTravel ? (
+      {sampleMode &&
+      !mergedBank &&
+      !mergedTravel &&
+      !mergedSubscription ? (
         <div className={"banner"} role="note">
           <b>示例数据</b>
           此页所有数字、日期均为设计稿占位，不是真实数据。
@@ -77,6 +88,13 @@ export function DashboardView({
             <TravelSection
               key={mergedTravel.id}
               model={parseTravelModel(mergedTravel)}
+              sampleMode={sampleMode}
+            />
+          ) : null}
+          {mergedSubscription ? (
+            <SubscriptionSection
+              key={mergedSubscription.id}
+              model={parseSubscriptionModel(mergedSubscription)}
               sampleMode={sampleMode}
             />
           ) : null}

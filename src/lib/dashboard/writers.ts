@@ -213,7 +213,8 @@ export async function removeDashboardWriter(
  * - Ordinary categories: every section owner becomes a writer
  * - cpf / bank: only when exactly one agent owns a cpf section → that
  *   agent is the sole writer for both; otherwise neither is backfilled
- * - travel: never auto-backfilled (owner assigns via API; empty → 403)
+ * - travel / subscription: never auto-backfilled (owner assigns via API;
+ *   empty → 403). Subscription is not coupled to CPF/bank.
  */
 export function backfillDashboardWriters(
   sections: ReadonlyArray<{ category: string; agent_id: string | null }>,
@@ -236,7 +237,8 @@ export function backfillDashboardWriters(
     if (
       category === "cpf" ||
       category === "bank" ||
-      category === "travel"
+      category === "travel" ||
+      category === "subscription"
     ) {
       continue;
     }
