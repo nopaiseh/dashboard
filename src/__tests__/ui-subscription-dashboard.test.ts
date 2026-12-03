@@ -154,4 +154,26 @@ describe("SubscriptionSection render scenarios (FAKE)", () => {
     expect(html).toContain("月费折合");
     expect(html).toContain("续费日");
   });
+
+  it("next30 rows show remind_on and fixture totals stay consistent", () => {
+    const section = buildSampleSubscriptionSection("full");
+    const model = parseSubscriptionModel(section);
+    expect(model.conclusion?.title).toContain("S$55.29");
+    expect(model.next30?.items.map((i) => i.service)).toEqual([
+      "FAKE Cloud Backup",
+      "FAKE Media Plus",
+      "FAKE Dev Seats",
+      "FAKE VPN Lite",
+    ]);
+    const sum = model.next30!.items.reduce(
+      (s, i) => s + (i.monthlySgd ?? (i.currency === "SGD" ? i.amount : 0)),
+      0,
+    );
+    expect(Math.round(sum * 100) / 100).toBe(55.29);
+    const html = renderToStaticMarkup(
+      createElement(SubscriptionSection, { model, sampleMode: true }),
+    );
+    expect(html).toContain("提醒 2027-04-05");
+    expect(html).toContain("提醒 2027-04-25");
+  });
 });

@@ -28,6 +28,7 @@ import {
 } from "@/lib/subscription-block-keys";
 import {
   mockAgentTokenDashboardsAllowAny,
+  mockAgentTokenDashboardsFrom,
   mockDashboardWritersFrom,
 } from "./helpers/dashboard-writer-mock";
 
@@ -37,6 +38,7 @@ const BLOCK_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const OTHER_BLOCK_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const AGENT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const TOKEN_A = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 /** FAKE metric — not a real balance. */
 const FAKE_MONTH_PAYLOAD = {
@@ -282,6 +284,66 @@ describe("subscription block_key whitelist (10 keys)", () => {
     ).toBe(false);
   });
 
+  it("rejects non-calendar dates such as 2026-02-30", () => {
+    expect(
+      parseSubscriptionBlockPayload(
+        "list",
+        {
+          block_key: "sub_next30",
+          title: "x",
+          items: [
+            JSON.stringify({
+              service: "FAKE",
+              amount: 1,
+              currency: "SGD",
+              date: "2026-02-30",
+              remind_on: "2026-02-28",
+              pay: "unknown",
+            }),
+          ],
+        },
+        "sub_next30",
+      ).ok,
+    ).toBe(false);
+    expect(
+      parseSubscriptionBlockPayload(
+        "list",
+        {
+          block_key: "sub_todos",
+          title: "x",
+          items: [
+            JSON.stringify({
+              title: "FAKE",
+              sub: "",
+              due: "2026-02-30",
+            }),
+          ],
+        },
+        "sub_todos",
+      ).ok,
+    ).toBe(false);
+    expect(
+      parseSubscriptionBlockPayload(
+        "list",
+        {
+          block_key: "sub_next30",
+          title: "x",
+          items: [
+            JSON.stringify({
+              service: "FAKE",
+              amount: 1,
+              currency: "SGD",
+              date: "2026-02-28",
+              remind_on: "2026-02-27",
+              pay: "unknown",
+            }),
+          ],
+        },
+        "sub_next30",
+      ).ok,
+    ).toBe(true);
+  });
+
   it("requires block_key on subscription partition (PATCH path)", () => {
     expect(
       parseDashboardBlockPayload(
@@ -315,7 +377,7 @@ describe("subscription writers backfill (travel-like)", () => {
 });
 
 describe("subscription privacy (forbidden keys + 9+ digits)", () => {
-  it("blocks forbidden key names including last4-style", () => {
+  it("blocks forbidden key names including last4-style and contact keys", () => {
     for (const key of [
       "last4",
       "cardNo",
@@ -323,12 +385,16 @@ describe("subscription privacy (forbidden keys + 9+ digits)", () => {
       "password",
       "account_number",
       "email",
+      "mobile",
+      "token",
+      "username",
+      "account",
     ]) {
-      // email is not in the forbidden set — only identifier keys from nric-guard
-      if (key === "email") continue;
       expect(isForbiddenDashboardIdentifierKey(key)).toBe(true);
       expect(containsSingaporeNricOrFin({ [key]: "x" })).toBe(true);
     }
+    // travel emergency[].phone remains a legitimate key — not forbidden.
+    expect(isForbiddenDashboardIdentifierKey("phone")).toBe(false);
   });
 
   it("blocks 9+ consecutive digits without echoing", () => {
@@ -370,6 +436,106 @@ describe("subscription write routes (POST / PATCH)", () => {
       }),
     }));
   }
+
+  it("token without subscription category → 403 even when agent is writer", async () => {
+    mockAuth();
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: (table: string) => {
+          if (table === "dashboard_writers") {
+            return mockDashboardWritersFrom({ subscription: AGENT_A });
+          }
+          if (table === "agent_token_dashboards") {
+            // Token allows travel/bank only — not subscription.
+            return mockAgentTokenDashboardsFrom({
+              [TOKEN_A]: ["travel", "bank"],
+            });
+          }
+          if (table === "dashboard_sections") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: SECTION_ID,
+                      category: "subscription",
+                      sort_order: 0,
+                      agent_id: AGENT_A,
+                      created_at: "2027-01-01T00:00:00.000Z",
+                      updated_at: "2027-01-01T00:00:00.000Z",
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          throw new Error(`unexpected table ${table}`);
+        },
+        rpc: async () => {
+          throw new Error("rpc should not run");
+        },
+      }),
+    }));
+
+    const { POST } = await import("@/app/api/agent/dashboard/blocks/route");
+    const res = await POST(
+      new Request("http://localhost/api/agent/dashboard/blocks", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer xjg_at_test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          section_id: SECTION_ID,
+          block_type: "metric",
+          payload: FAKE_MONTH_PAYLOAD,
+        }),
+      }),
+    );
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("forbidden");
+    expect(JSON.stringify(body)).not.toMatch(/subscription|travel|bank/);
+  });
+
+  it("token of an archived agent is rejected", async () => {
+    vi.doMock("@/lib/require-request", () => ({
+      requireRequest: async () => undefined,
+    }));
+    // Production auth treats archived-agent tokens as invalid (401).
+    vi.doMock("@/lib/agent-service", () => ({
+      resolveAgentFromRequest: async () => ({
+        ok: false,
+        status: 401,
+        error: "invalid token",
+      }),
+    }));
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: () => {
+          throw new Error("should not reach db after archived auth reject");
+        },
+      }),
+    }));
+
+    const { POST } = await import(
+      "@/app/api/agent/dashboard/sections/route"
+    );
+    const res = await POST(
+      new Request("http://localhost/api/agent/dashboard/sections", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer xjg_at_archived",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ category: "subscription" }),
+      }),
+    );
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("invalid token");
+  });
 
   it("writer may create subscription section; non-writer → 403", async () => {
     for (const [agentId, writers, expected] of [

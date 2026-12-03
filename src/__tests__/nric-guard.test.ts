@@ -54,6 +54,11 @@ describe("forbidden identifier key names", () => {
       "confirmation_code",
       "ticket_number",
       "cvv",
+      "email",
+      "mobile",
+      "token",
+      "username",
+      "account",
     ]) {
       expect(isForbiddenDashboardIdentifierKey(key)).toBe(true);
       expect(containsSingaporeNricOrFin({ [key]: "x" })).toBe(true);
@@ -66,6 +71,8 @@ describe("forbidden identifier key names", () => {
   it("allows unrelated keys including final / fine (exact match after normalize)", () => {
     expect(isForbiddenDashboardIdentifierKey("title")).toBe(false);
     expect(isForbiddenDashboardIdentifierKey("account_name")).toBe(false);
+    // Bare "phone" stays allowed: travel emergency[].phone is a legitimate field.
+    expect(isForbiddenDashboardIdentifierKey("phone")).toBe(false);
     expect(isForbiddenDashboardIdentifierKey("final")).toBe(false);
     expect(isForbiddenDashboardIdentifierKey("fine")).toBe(false);
     expect(isForbiddenDashboardIdentifierKey("Final")).toBe(false);

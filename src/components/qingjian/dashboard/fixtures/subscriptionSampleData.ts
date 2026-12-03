@@ -6,7 +6,8 @@
 export const SUB_FAKE_AS_OF = "截至 2027-04-01";
 
 export const SUB_FAKE_CONCLUSION = {
-  title: "在役 6 项，每月折合 S$86.40，未来 30 天将扣 S$42.00",
+  // next30 SGD notes: 12.40 + 12.40 + 24.20 + 6.29 = 55.29 (as-of 2027-04-01 → 05-01)
+  title: "在役 6 项，每月折合 S$86.40，未来 30 天将扣 S$55.29",
   text: "云与开发类占月费六成；两项标记待审。",
 };
 
@@ -52,6 +53,15 @@ export const SUB_FAKE_NEXT30 = [
     date: "2027-04-20",
     remind_on: "2027-04-17",
     pay: "card_hsbc" as const,
+  },
+  {
+    service: "FAKE VPN Lite",
+    amount: 6.29,
+    currency: "SGD" as const,
+    monthly_sgd: 6.29,
+    date: "2027-04-28",
+    remind_on: "2027-04-25",
+    pay: "card_other" as const,
   },
 ];
 

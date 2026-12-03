@@ -160,10 +160,58 @@ curl -sS -X POST 'https://nopaiseh.com/api/agent/items/ITEM_UUID/result-read' \
 - `category` 规范化后为 `bank`：只接受 `BANK_BLOCK_KEYS`（见 `src/lib/bank-block-keys.ts`，28 个，如 `bank_conclusion`、`bank_acc_hsbc`、`bank_prog_emergency`、`bank_net`、`bank_ledger`、`bank_todos`…）。银行区块另走严格 zod（金额 number、`unit` 白名单、等式校验等；见下）。
 - `category` 为 `cpf`：只接受 `CPF_BLOCK_KEYS`。
 - `category` 为 `travel`：只接受 `travel_<slot>` 或 `travel_<trip>_<slot>`（见 `src/lib/travel-block-keys.ts`；slot：`overview` / `transport` / `stays` / `itinerary` / `documents` / `budget` / `todos` / `packing_emergency` / `candidates`）。旅行区块另走严格 zod（见下）。
+- `category` 为 `subscription`：只接受 `SUBSCRIPTION_BLOCK_KEYS`（见 `src/lib/subscription-block-keys.ts`，10 个：`sub_conclusion` / `sub_total_month` / `sub_total_year` / `sub_next30` / `sub_all` / `sub_by_category` / `sub_by_card` / `sub_review` / `sub_todos` / `sub_assumptions`）。订阅区块另走严格 zod（见下）。
 - 其他分类：维持原状（若带 `block_key` 仍按 CPF 白名单）。
-- 交叉写入（CPF/bank/travel key 写入错误分区）→ `400`（`invalid payload`，不回显命中内容）。
+- 交叉写入（CPF/bank/travel/subscription key 写入错误分区）→ `400`（`invalid payload`，不回显命中内容）。
 
 明文列 `dashboard_blocks.block_key` + 唯一索引 `(section_id, block_key) WHERE block_key IS NOT NULL` 用于 upsert 原子性；加密 payload 内仍镜像同一 key。
+
+### 订阅看板（`category: subscription`）写入指南
+
+复用同一套分区 / 区块 / `dashboard_writers` / 按 key upsert；**不**另开表。owner 经现有 owner API 把 agent 加为 `subscription` 写入人（与 travel 相同：迁移**不**预置写入人；空列表 → 一律 403）。签发令牌时再勾选 `subscription`（`agent_token_dashboards`）。**不**与 CPF/bank 自动绑定。
+
+**隐私（强制）**
+
+- 禁止卡号 / last4 / 账户号 / 邮箱 / 密码 / 订阅账号名；支付方式仅枚举 `card_hsbc` / `card_other` / `unknown`。
+- 禁用键名（含 `last4` / `card_number` / `password` / `email` / `mobile` / `token` / `username` / `account` 等；与银行看板共用）与 ≥9 位连续数字 → 整包 `400`（不回显命中内容）。
+- 金额为原币种 number；`currency` 枚举 `SGD|CNY|USD`；折合 SGD 由写入方预计算为 `monthly_sgd`（前端不做汇率换算）。
+- 日期 `YYYY-MM-DD`（须为真实日历日，如 `2026-02-30` 拒收）；`cycle` 枚举 `monthly|yearly|every_30_days|every_360_days|every_2_years`。
+- 列表最多 50 项；payload `.strict()`；PATCH 整份替换且必须带 `block_key`；同分区重复 `block_key` → `409`；**无 DELETE**。
+- 仅所有者会话可读；无公开 / 分享 / 截图入口。
+
+**区块与 `block_type`**
+
+| block_key | block_type | 要点 |
+|---|---|---|
+| `sub_conclusion` | `text` | `title`、`text`（如在役项数 / 月费折合 / 未来 30 天将扣） |
+| `sub_total_month` | `metric` | `title`、`value`（月费 SGD）、`label`、`unit`（`S$`）、可选 `delta_mom` |
+| `sub_total_year` | `metric` | 同上，年化 |
+| `sub_next30` | `list` | `items[]` JSON：`{service, amount, currency, date, remind_on, pay, monthly_sgd?}`，按 `date` 升序 |
+| `sub_all` | `list` | `items[]` JSON：`{service, category, amount, currency, cycle, monthly_sgd, next_renewal, pay, auto_renew, flag}`；`category`=`phone|cloud|media|dev|domain|vpn|sport|other`；`flag`=`none|duplicate|unused|review` |
+| `sub_by_category` | `chart_series` | `series[]`：`{t, v}`，`t` 为类别枚举 |
+| `sub_by_card` | `list` | `items[]` JSON：`{pay, monthly_sgd, count}` |
+| `sub_review` | `list` | `items[]` JSON：`{service, reason, note}`；`reason`=`duplicate|unused|big_spender|price_rise` |
+| `sub_todos` | `list` | 同 `bank_todos`：`{title, sub, due, overdue?, info?, irreversible?}` |
+| `sub_assumptions` | `text` | `title`（估算说明）、`text` 多行 |
+
+FAKE 示例（upsert 月费合计；勿用真实金额）：
+
+```bash
+curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/blocks/sub_total_month' \
+  -H 'Authorization: Bearer '"$SISTER_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "block_type": "metric",
+    "payload": {
+      "block_key": "sub_total_month",
+      "title": "月费合计",
+      "value": 86.4,
+      "label": "截至 2027-04-01",
+      "unit": "S$",
+      "delta_mom": 4.2
+    }
+  }'
+```
 
 ### 旅行看板（`category: travel`）写入指南
 
@@ -417,4 +465,4 @@ curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/
 - 迁移回填（不硬编码 agent id）：
   - **普通分类**：把所有已拥有该分类分区的 agent 都加为写入人。
   - **`cpf` / `bank`**：只能回填一位——仅当恰好一个 agent 拥有 `cpf` 分区时，把它加为 `cpf` 与 `bank` 的写入人；否则两者都不回填（留空即拒写，须 owner 手工指定）。
-  - **`travel`**：从不自动回填；须 owner 手工指定（空列表即拒写）。
+  - **`travel` / `subscription`**：从不自动回填；须 owner 手工指定（空列表即拒写）。订阅不与 CPF/bank 耦合。

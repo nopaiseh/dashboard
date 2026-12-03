@@ -90,12 +90,18 @@ const subServiceCategory = z.enum(SUB_SERVICE_CATEGORIES);
 const subFlag = z.enum(SUB_FLAGS);
 const subReviewReason = z.enum(SUB_REVIEW_REASONS);
 
+/** YYYY-MM-DD with real calendar day (rejects e.g. 2026-02-30). */
 const subDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((t) => {
     const y = Number(t.slice(0, 4));
-    return y >= DASHBOARD_YEAR_MIN && y <= DASHBOARD_YEAR_MAX;
+    const m = Number(t.slice(5, 7));
+    const d = Number(t.slice(8, 10));
+    if (y < DASHBOARD_YEAR_MIN || y > DASHBOARD_YEAR_MAX) return false;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    const dt = new Date(`${t}T00:00:00Z`);
+    return !Number.isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === t;
   });
 
 const subBlockKeySchema = z.enum(SUBSCRIPTION_BLOCK_KEYS);

@@ -178,7 +178,7 @@ function Next30Block({
             <div className={"k-subListMain"}>
               <b>{row.service}</b>
               <small>
-                {row.date} · {SUB_PAY_LABELS[row.pay]}
+                {row.date} · 提醒 {row.remindOn} · {SUB_PAY_LABELS[row.pay]}
               </small>
             </div>
             <div className={"k-subListVal"}>
