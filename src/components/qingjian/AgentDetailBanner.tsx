@@ -18,7 +18,6 @@ export function AgentDetailBanner({
   };
 }) {
   const accent = agentAccentSlot(agent.sort_order, agent.id);
-  const archived = agent.archived_at != null;
   const bot = agent.bot_id ?? "";
   const truncated =
     bot.length > 12 ? `${bot.slice(0, 8)}…${bot.slice(-4)}` : bot || "—";
@@ -35,11 +34,7 @@ export function AgentDetailBanner({
   }
 
   return (
-    <header
-      className={"qj-agentBanner"}
-      data-accent={accent}
-      data-state={archived ? "archived" : undefined}
-    >
+    <header className={"qj-agentBanner"} data-accent={accent}>
       <AgentSealAvatar
         name={agent.name}
         sortOrder={agent.sort_order}
@@ -50,7 +45,7 @@ export function AgentDetailBanner({
         <p className={"qj-agentBannerRole"}>{agent.area || "未设领域"}</p>
         <p className={"qj-agentBannerMeta"}>
           <span>{agent.slug}</span>
-          {archived ? (
+          {agent.archived_at ? (
             <span className={"qj-chip qj-chipWarn"}>已归档</span>
           ) : null}
         </p>

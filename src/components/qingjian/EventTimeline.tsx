@@ -2,18 +2,13 @@ import type { ItemEventPublic } from "@/lib/types";
 import { formatShortDate } from "@/lib/ui/format";
 import { ACTION_LABELS } from "@/lib/ui/labels";
 
-export type TimelineAgentRef = {
-  name: string;
-  archived?: boolean;
-};
-
 export function EventTimeline({
   events,
-  agentById,
+  agentNameById,
   optionLabelByKey,
 }: {
   events: ItemEventPublic[];
-  agentById: Map<string, TimelineAgentRef>;
+  agentNameById: Map<string, string>;
   optionLabelByKey: Map<string, string>;
 }) {
   if (events.length === 0) {
@@ -30,16 +25,12 @@ export function EventTimeline({
       <h3>事件流水</h3>
       <ol className={"qj-timeline"}>
         {events.map((ev) => {
-          const agentRef =
-            ev.actor_type === "user"
-              ? null
-              : ev.agent_id
-                ? agentById.get(ev.agent_id)
-                : null;
           const who =
             ev.actor_type === "user"
               ? "本人"
-              : (agentRef?.name ?? "专员");
+              : ev.agent_id
+                ? (agentNameById.get(ev.agent_id) ?? "专员")
+                : "专员";
           const option =
             ev.option_key != null
               ? optionLabelByKey.get(ev.option_key) ?? ev.option_key
@@ -59,9 +50,6 @@ export function EventTimeline({
                 {ACTION_LABELS[ev.action] ?? ev.action}
               </span>
               {who}
-              {agentRef?.archived ? (
-                <span className={"qj-chip qj-chipWarn"}>已归档</span>
-              ) : null}
               {extra ? ` · ${extra}` : ""}
             </li>
           );

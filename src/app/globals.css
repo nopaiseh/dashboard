@@ -44,9 +44,7 @@
   --qj-chip-info-border: #b7c4be;
   --qj-chip-danger-bg: var(--qj-danger-bg);
   --qj-chip-danger-border: #e2a8a2;
-  /* 已归档专员印章：中性青灰（浅色底 AA） */
-  --qj-accent-archived: #4a5450;
-  /* 印章序号徽标 */
+  /* 印章序号徽标（sort_order > 8） */
   --qj-badge-bg: var(--qj-green-deep);
   --qj-badge-fg: var(--qj-on-green);
   /* CPF 扇区（与 cpfTheme 对齐） */
@@ -100,8 +98,6 @@
     --qj-chip-info-ink: #c5d4ce;
     --qj-chip-info-border: #3a4540;
     --qj-chip-danger-border: #8a4a44;
-    /* 已归档专员印章：中性青灰（暗底 AA） */
-    --qj-accent-archived: #b4bdb8;
     --qj-badge-bg: var(--qj-green-deep);
     --qj-badge-fg: var(--qj-on-green);
     --qj-shadow: 0 1px 2px rgb(0 0 0 / 28%);

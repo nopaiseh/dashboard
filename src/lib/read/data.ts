@@ -52,8 +52,6 @@ export interface DailySummaryRow {
 export interface ItemWithMeta extends ItemRow {
   agent_name: string;
   agent_area: string;
-  /** 负责专员已软归档（展示「已归档」；挑选器仍只列活跃专员） */
-  agent_archived: boolean;
   invalidated_approval: boolean;
   /** null = 不适用（仍 open）；true/false = 已读/待读 */
   result_read: boolean | null;
@@ -127,22 +125,11 @@ function resultReadFlag(
   return item.result_read_at != null;
 }
 
-function normalizeAgentRow(a: AgentRow): AgentRow {
-  return {
-    ...a,
-    archived_at: a.archived_at ?? null,
-    sort_order: a.sort_order ?? null,
-  };
-}
-
-/** All agents including archived — for item/history/seal display joins. */
 async function loadAgentsMap(): Promise<Map<string, AgentRow>> {
   const supabase = getServiceClient();
   const { data, error } = await supabase.from("agents").select(AGENT_COLUMNS);
   assertNoError("failed to load agents map", error, "agents");
-  return new Map(
-    ((data ?? []) as AgentRow[]).map((a) => [a.id, normalizeAgentRow(a)]),
-  );
+  return new Map(((data ?? []) as AgentRow[]).map((a) => [a.id, a]));
 }
 
 function attachMeta(
@@ -157,7 +144,6 @@ function attachMeta(
       result_read_at: item.result_read_at ?? null,
       agent_name: agent?.name ?? "未知专员",
       agent_area: agent?.area ?? "",
-      agent_archived: agent?.archived_at != null,
       invalidated_approval: invalidatedIds.has(item.id),
       result_read: resultReadFlag(item),
       decrypt_failed: item.decrypt_failed === true ? true : undefined,
@@ -404,12 +390,6 @@ export async function loadDashboard(): Promise<DashboardReadResult> {
   };
 }
 
-/**
- * Active agents only (archived_at IS NULL).
- * Use for pickers / selectors / sister cards / GET /api/agents.
- * Display joins (item assignee, history, seals) must use
- * {@link loadAgentsIncludingArchived} so archived names still resolve.
- */
 export async function loadAgents(): Promise<AgentRow[]> {
   await ensureSession();
   const supabase = getServiceClient();
@@ -420,23 +400,11 @@ export async function loadAgents(): Promise<AgentRow[]> {
     .order("sort_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
   assertNoError("failed to load agents", error, "agents");
-  return ((data ?? []) as AgentRow[]).map((a) => normalizeAgentRow(a));
-}
-
-/**
- * All agents including archived — for display contexts that must resolve
- * historical / assigned archived agents (show name +「已归档」).
- */
-export async function loadAgentsIncludingArchived(): Promise<AgentRow[]> {
-  await ensureSession();
-  const supabase = getServiceClient();
-  const { data, error } = await supabase
-    .from("agents")
-    .select(AGENT_COLUMNS)
-    .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("created_at", { ascending: true });
-  assertNoError("failed to load agents including archived", error, "agents");
-  return ((data ?? []) as AgentRow[]).map((a) => normalizeAgentRow(a));
+  return ((data ?? []) as AgentRow[]).map((a) => ({
+    ...a,
+    archived_at: a.archived_at ?? null,
+    sort_order: a.sort_order ?? null,
+  }));
 }
 
 export async function loadSisterCards(): Promise<SisterCard[]> {
@@ -544,10 +512,9 @@ export async function loadItemsForAgent(
   assertNoError("failed to load agent items", error, "items");
   const items = decryptItemsSensitiveFields((data ?? []) as ItemRow[]);
   const invalidated = await findInvalidatedApprovalIds(items);
-  const agentRow = normalizeAgentRow(agent as AgentRow);
-  const agents = new Map([[agentRow.id, agentRow]]);
+  const agents = new Map([[(agent as AgentRow).id, agent as AgentRow]]);
   return {
-    agent: agentRow,
+    agent: agent as AgentRow,
     items: attachMeta(items, agents, invalidated),
   };
 }

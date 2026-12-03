@@ -2957,22 +2957,6 @@ details.k-det > summary h2 { margin: 0; }
   --qj-accent: #9a5418;
 }
 
-/* Design option A: archived → neutral teal-grey dashed seal */
-.qj-sealCard[data-state="archived"],
-.qj-agentBanner[data-state="archived"] {
-  --qj-accent: var(--qj-accent-archived);
-  --qj-accent-soft: color-mix(
-    in srgb,
-    var(--qj-accent-archived) 12%,
-    var(--qj-surface)
-  );
-}
-
-.qj-sealCard[data-state="archived"] .qj-sealAvatar,
-.qj-agentBanner[data-state="archived"] .qj-sealAvatar {
-  border-style: dashed;
-}
-
 @media (prefers-color-scheme: dark) {
   .qj-sealCard,
   .qj-agentBanner {
@@ -3009,16 +2993,6 @@ details.k-det > summary h2 { margin: 0; }
   .qj-sealCard[data-accent="8"],
   .qj-agentBanner[data-accent="8"] {
     --qj-accent: #f4b066;
-  }
-
-  .qj-sealCard[data-state="archived"],
-  .qj-agentBanner[data-state="archived"] {
-    --qj-accent: var(--qj-accent-archived);
-    --qj-accent-soft: color-mix(
-      in srgb,
-      var(--qj-accent-archived) 22%,
-      var(--qj-surface)
-    );
   }
 }
 
