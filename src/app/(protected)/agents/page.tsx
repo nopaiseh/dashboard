@@ -1,8 +1,9 @@
 import { connection } from "next/server";
 import { AppShell } from "@/components/qingjian/AppShell";
 import { AgentSealCard } from "@/components/qingjian/AgentSealCard";
+import { ArchivedAgentsSheet } from "@/components/qingjian/ArchivedAgentsSheet";
 import { CreateAgentForm } from "@/components/qingjian/CreateAgentForm";
-import { loadSisterCards } from "@/lib/read";
+import { listArchivedAgents, loadSisterCards } from "@/lib/read";
 import { loadShellData, withUiReadGuard } from "@/lib/ui/page-helpers";
 
 export const instant = false;
@@ -10,15 +11,17 @@ export const instant = false;
 export default async function AgentsPage() {
   await connection();
   return withUiReadGuard(async () => {
-    const [{ siteName, counts }, agents] = await Promise.all([
+    const [{ siteName, counts }, agents, archived] = await Promise.all([
       loadShellData(),
       loadSisterCards(),
+      listArchivedAgents(),
     ]);
 
     return (
       <AppShell active="agents" counts={counts} siteName={siteName}>
         <div className={"qj-pageTitleRow"}>
           <h1>专员</h1>
+          <ArchivedAgentsSheet agents={archived} />
         </div>
         {agents.length === 0 ? (
           <p className={"qj-empty"}>暂无专员资料</p>

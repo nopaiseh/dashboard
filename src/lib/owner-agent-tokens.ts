@@ -131,7 +131,7 @@ export async function listAgentsWithTokens(
   }));
 }
 
-/** Detail view: one agent by id (includes archived) with active tokens only. */
+/** Detail view: one active (non-archived) agent by id with active tokens only. */
 export async function getAgentWithTokens(
   supabase: SupabaseClient,
   agentId: string,
@@ -140,6 +140,7 @@ export async function getAgentWithTokens(
     .from("agents")
     .select(AGENT_LIST_COLUMNS)
     .eq("id", agentId)
+    .is("archived_at", null)
     .maybeSingle();
   if (agentsError) {
     throw new Error("failed to load agent");

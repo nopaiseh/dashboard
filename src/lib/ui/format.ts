@@ -89,6 +89,17 @@ export function formatDueDate(
   if (formatYmd(d, timeZone) === formatYmd(now, timeZone)) {
     return "今天";
   }
+  return formatMonthDay(d, timeZone);
+}
+
+/** Always `M月D日` (no「今天」); used for archive timestamps. */
+export function formatMonthDay(
+  isoOrDate: string | Date | null | undefined,
+  timeZone = "Asia/Singapore",
+): string {
+  if (isoOrDate == null) return "";
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return "";
   const parts = new Intl.DateTimeFormat("zh-CN", {
     timeZone,
     month: "numeric",

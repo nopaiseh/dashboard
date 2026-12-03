@@ -241,7 +241,11 @@ describe("patchAgentProfile → update_agent RPC", () => {
   });
 });
 
-describe("PATCH route surfaces update_agent validation details", () => {
+/**
+ * Route-level: real patchAgentProfile + mapUpdateAgentRpcError (not a mocked
+ * mapped result). Supabase returns raw XJ* codes; HTTP status comes from the mapper.
+ */
+describe("PATCH route maps update_agent XJ* via real mapper", () => {
   beforeEach(() => {
     vi.resetModules();
     process.env.SUPABASE_URL = "https://example.supabase.co";
@@ -250,7 +254,42 @@ describe("PATCH route surfaces update_agent validation details", () => {
     process.env.WEBAUTHN_ORIGINS = "https://nopaiseh.com";
   });
 
-  it("returns 400 invalid body + details for XJ422", async () => {
+  function mockServiceClient(opts: {
+    existing?: typeof BASE_AGENT | null;
+    rpcError: { code: string; message: string };
+  }) {
+    const existing = opts.existing === undefined ? BASE_AGENT : opts.existing;
+    return {
+      from: (table: string) => {
+        if (table !== "agents") throw new Error(`unexpected ${table}`);
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: existing, error: null }),
+            }),
+          }),
+        };
+      },
+      rpc: async () => ({ data: null, error: opts.rpcError }),
+    };
+  }
+
+  async function patchName(body: Record<string, unknown> = { name: "新名" }) {
+    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
+    return PATCH(
+      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://nopaiseh.com",
+        },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: AGENT_ID }) },
+    );
+  }
+
+  it("XJ422 → 400 invalid body + fieldErrors", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
     }));
@@ -264,27 +303,19 @@ describe("PATCH route surfaces update_agent validation details", () => {
       return {
         ...actual,
         auditOwnerAgentToken: () => undefined,
-        patchAgentProfile: async () => ({
-          ok: false as const,
-          status: 400,
-          error: "invalid body",
-          details: xj422ToZodFlatten("name must be at most 100 characters"),
-        }),
       };
     });
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () =>
+        mockServiceClient({
+          rpcError: {
+            code: PG_VALIDATION,
+            message: "name must be at most 100 characters",
+          },
+        }),
+    }));
 
-    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
-    const res = await PATCH(
-      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
-        method: "PATCH",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({ name: "短名" }),
-      }),
-      { params: Promise.resolve({ id: AGENT_ID }) },
-    );
+    const res = await patchName({ name: "短名" });
     expect(res.status).toBe(400);
     const body = (await res.json()) as {
       error: string;
@@ -294,7 +325,7 @@ describe("PATCH route surfaces update_agent validation details", () => {
     expect(body.details.fieldErrors.name?.[0]).toContain("100");
   });
 
-  it("returns 409 for archived agent edit (XJ410)", async () => {
+  it("XJ410 → 409 专员已归档", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
     }));
@@ -308,32 +339,26 @@ describe("PATCH route surfaces update_agent validation details", () => {
       return {
         ...actual,
         auditOwnerAgentToken: () => undefined,
-        patchAgentProfile: async () => ({
-          ok: false as const,
-          status: 409,
-          error: AGENT_ARCHIVED_MESSAGE,
-        }),
       };
     });
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () =>
+        mockServiceClient({
+          existing: {
+            ...BASE_AGENT,
+            archived_at: "2026-12-01T00:00:00.000Z",
+          },
+          rpcError: { code: PG_ARCHIVED, message: "agent archived" },
+        }),
+    }));
 
-    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
-    const res = await PATCH(
-      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
-        method: "PATCH",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({ name: "新名" }),
-      }),
-      { params: Promise.resolve({ id: AGENT_ID }) },
-    );
+    const res = await patchName();
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe(AGENT_ARCHIVED_MESSAGE);
   });
 
-  it("returns 400 for XJ400 mapping", async () => {
+  it("XJ400 → 400 with SQL message", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
     }));
@@ -347,32 +372,25 @@ describe("PATCH route surfaces update_agent validation details", () => {
       return {
         ...actual,
         auditOwnerAgentToken: () => undefined,
-        patchAgentProfile: async () => ({
-          ok: false as const,
-          status: 400,
-          error: "name must not be empty",
-        }),
       };
     });
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () =>
+        mockServiceClient({
+          rpcError: {
+            code: PG_BAD_REQUEST,
+            message: "name must not be empty",
+          },
+        }),
+    }));
 
-    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
-    const res = await PATCH(
-      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
-        method: "PATCH",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({ name: "占位" }),
-      }),
-      { params: Promise.resolve({ id: AGENT_ID }) },
-    );
+    const res = await patchName({ name: "占位" });
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe("name must not be empty");
   });
 
-  it("returns 404 for XJ404 mapping", async () => {
+  it("XJ404 → 404 agent not found", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
     }));
@@ -386,26 +404,16 @@ describe("PATCH route surfaces update_agent validation details", () => {
       return {
         ...actual,
         auditOwnerAgentToken: () => undefined,
-        patchAgentProfile: async () => ({
-          ok: false as const,
-          status: 404,
-          error: "agent not found",
-        }),
       };
     });
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () =>
+        mockServiceClient({
+          rpcError: { code: PG_NOT_FOUND, message: "agent not found" },
+        }),
+    }));
 
-    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
-    const res = await PATCH(
-      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
-        method: "PATCH",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({ area: "秘书" }),
-      }),
-      { params: Promise.resolve({ id: AGENT_ID }) },
-    );
+    const res = await patchName({ area: "秘书" });
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe("agent not found");

@@ -924,6 +924,134 @@
   font-weight: 700;
 }
 
+/* 专员页标题旁「已归档 N」入口 */
+.qj-archivedTrigger {
+  appearance: none;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-surface);
+  color: var(--qj-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.qj-archivedTrigger:hover {
+  border-color: color-mix(in srgb, var(--qj-ink-muted) 40%, var(--qj-line));
+  color: var(--qj-ink);
+}
+
+.qj-archivedTrigger:focus-visible {
+  outline: 2px solid var(--qj-ink-muted);
+  outline-offset: 2px;
+}
+
+.qj-sheetArchived {
+  width: min(100%, 576px);
+}
+
+@media (min-width: 720px) {
+  .qj-sheetArchived {
+    width: min(100% - 2rem, 576px);
+  }
+}
+
+.qj-archivedSheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.qj-archivedSheetHead h2 {
+  margin: 0;
+}
+
+.qj-archivedList {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.qj-archivedRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-surface);
+}
+
+.qj-archivedRow > .qj-btn {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+
+@media (min-width: 480px) {
+  .qj-archivedRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .qj-archivedRow > .qj-btn {
+    grid-column: auto;
+    justify-self: auto;
+  }
+}
+
+.qj-archivedRow[data-state="archived"] {
+  --qj-accent: var(--qj-ink-muted);
+  --qj-accent-soft: var(--qj-chip-neutral-bg);
+}
+
+.qj-archivedRow .qj-sealAvatarWrap {
+  margin: 0;
+}
+
+.qj-archivedRowText {
+  min-width: 0;
+}
+
+.qj-archivedName {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--qj-ink);
+}
+
+.qj-archivedRole,
+.qj-archivedSlug,
+.qj-archivedWhen {
+  margin: 0.1rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--qj-ink-muted);
+  line-height: 1.4;
+}
+
+.qj-archivedSlug {
+  font-family: var(--qj-font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+
+.qj-unarchiveConfirmActions {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .qj-unarchiveConfirmActions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Chips — 单套 token；看板 .chip* / .k-type 共用 */
 .qj-chip,
 .chip {

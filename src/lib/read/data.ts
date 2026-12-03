@@ -489,6 +489,23 @@ export async function loadSisterCards(): Promise<SisterCard[]> {
   });
 }
 
+/** Archived roster for the agents-page restore sheet (newest first). */
+export async function listArchivedAgents(): Promise<AgentRow[]> {
+  await ensureSession();
+  const supabase = getServiceClient();
+  const { data, error } = await supabase
+    .from("agents")
+    .select(AGENT_COLUMNS)
+    .not("archived_at", "is", null)
+    .order("archived_at", { ascending: false });
+  assertNoError("failed to load archived agents", error, "agents");
+  return ((data ?? []) as AgentRow[]).map((a) => ({
+    ...a,
+    archived_at: a.archived_at ?? null,
+    sort_order: a.sort_order ?? null,
+  }));
+}
+
 export async function loadItemsForAgent(
   agentId: string,
 ): Promise<{ agent: AgentRow; items: ItemWithMeta[] } | null> {
@@ -500,6 +517,7 @@ export async function loadItemsForAgent(
     .from("agents")
     .select(AGENT_COLUMNS)
     .eq("id", agentId)
+    .is("archived_at", null)
     .maybeSingle();
   assertNoError("failed to load agent", agentError, "agents");
   if (!agent) return null;
