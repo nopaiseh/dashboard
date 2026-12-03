@@ -2,7 +2,7 @@ import { agentSealChar } from "@/lib/agent-role-style";
 
 /**
  * Round seal glyph + optional sort_order badge (sort_order > 8).
- * Parent supplies data-accent / data-state for colours (CSP: no inline styles).
+ * Parent supplies data-accent for colours (CSP: no inline styles).
  */
 export function AgentSealAvatar({
   name,

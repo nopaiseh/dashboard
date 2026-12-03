@@ -202,6 +202,24 @@ describe("patchAgentProfile → update_agent RPC", () => {
     });
   });
 
+  it("returns 404 on empty update_agent set without re-reading agents", async () => {
+    const { patchAgentProfile } = await import("@/lib/owner-agent-tokens");
+    // If we incorrectly re-read the table after an empty SETOF, the mock
+    // would still return BASE_AGENT and this would become ok:true.
+    const { supabase } = mockSupabase({
+      rpc: async () => ({ data: [], error: null }),
+    });
+    const result = await patchAgentProfile(supabase as never, {
+      agentId: AGENT_ID,
+      name: "新名",
+    });
+    expect(result).toEqual({
+      ok: false,
+      status: 404,
+      error: "agent not found",
+    });
+  });
+
   it("unarchives via unarchive_agent then renames via update_agent", async () => {
     const { patchAgentProfile } = await import("@/lib/owner-agent-tokens");
     const { supabase, rpcCalls } = mockSupabase({
@@ -313,5 +331,83 @@ describe("PATCH route surfaces update_agent validation details", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe(AGENT_ARCHIVED_MESSAGE);
+  });
+
+  it("returns 400 for XJ400 mapping", async () => {
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/owner-agent-tokens", async () => {
+      const actual = await vi.importActual<
+        typeof import("@/lib/owner-agent-tokens")
+      >("@/lib/owner-agent-tokens");
+      return {
+        ...actual,
+        auditOwnerAgentToken: () => undefined,
+        patchAgentProfile: async () => ({
+          ok: false as const,
+          status: 400,
+          error: "name must not be empty",
+        }),
+      };
+    });
+
+    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
+    const res = await PATCH(
+      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://nopaiseh.com",
+        },
+        body: JSON.stringify({ name: "占位" }),
+      }),
+      { params: Promise.resolve({ id: AGENT_ID }) },
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("name must not be empty");
+  });
+
+  it("returns 404 for XJ404 mapping", async () => {
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/owner-agent-tokens", async () => {
+      const actual = await vi.importActual<
+        typeof import("@/lib/owner-agent-tokens")
+      >("@/lib/owner-agent-tokens");
+      return {
+        ...actual,
+        auditOwnerAgentToken: () => undefined,
+        patchAgentProfile: async () => ({
+          ok: false as const,
+          status: 404,
+          error: "agent not found",
+        }),
+      };
+    });
+
+    const { PATCH } = await import("@/app/api/owner/agents/[id]/route");
+    const res = await PATCH(
+      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_ID}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://nopaiseh.com",
+        },
+        body: JSON.stringify({ area: "秘书" }),
+      }),
+      { params: Promise.resolve({ id: AGENT_ID }) },
+    );
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("agent not found");
   });
 });

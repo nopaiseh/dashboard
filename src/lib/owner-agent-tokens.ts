@@ -478,9 +478,13 @@ export async function patchAgentProfile(
       typeof (row as { id?: unknown }).id === "string"
     ) {
       updatedRow = row as typeof updatedRow & object;
+    } else {
+      // Empty SETOF from update_agent → missing; do not re-read the table.
+      return { ok: false, status: 404, error: "agent not found" };
     }
   }
 
+  // bot_id / unarchive-only paths still need a reload for the response row.
   if (!updatedRow) {
     const { data: reloaded, error: reloadError } = await supabase
       .from("agents")
