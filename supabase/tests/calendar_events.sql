@@ -57,7 +57,8 @@ BEGIN
 END;
 $$;
 
--- Grants: anon/authenticated none; service_role SELECT/INSERT/UPDATE, no DELETE
+-- Grants: anon/authenticated none; service_role SELECT/INSERT/UPDATE only
+-- (REVOKE ALL then GRANT — no DELETE/TRUNCATE/REFERENCES/TRIGGER from defaults)
 DO $$
 BEGIN
   IF has_table_privilege('anon', 'public.calendar_events', 'SELECT')
@@ -85,6 +86,33 @@ BEGIN
   END IF;
   IF has_table_privilege('service_role', 'public.calendar_events', 'DELETE') THEN
     RAISE EXCEPTION 'service_role must not DELETE calendar_events';
+  END IF;
+  IF has_table_privilege('service_role', 'public.calendar_events', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'service_role must not TRUNCATE calendar_events';
+  END IF;
+  IF has_table_privilege('service_role', 'public.calendar_events', 'REFERENCES') THEN
+    RAISE EXCEPTION 'service_role must not REFERENCES calendar_events';
+  END IF;
+  IF has_table_privilege('service_role', 'public.calendar_events', 'TRIGGER') THEN
+    RAISE EXCEPTION 'service_role must not TRIGGER calendar_events';
+  END IF;
+END;
+$$;
+
+-- Trigger function uses empty search_path
+DO $$
+DECLARE
+  v_cfg text[];
+BEGIN
+  SELECT p.proconfig INTO v_cfg
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'calendar_events_reject_archived_agent';
+  IF v_cfg IS NULL OR NOT ('search_path=""' = ANY (v_cfg)) THEN
+    RAISE EXCEPTION
+      'expected search_path="", got %',
+      coalesce(array_to_string(v_cfg, ','), '<null>');
   END IF;
 END;
 $$;
@@ -294,6 +322,73 @@ BEGIN
       'agent'
     );
     RAISE EXCEPTION 'expected actor consistency failure';
+  EXCEPTION
+    WHEN check_violation THEN
+      NULL;
+  END;
+END;
+$$;
+
+-- category must match ^[a-z0-9_-]{1,64}$
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.calendar_events (
+      id, title, starts_at, agent_id, actor_type, category
+    ) VALUES (
+      'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
+      'v1:dGVzdA==:dGFn:Y2F0',
+      '2026-12-10T12:00:00Z',
+      NULL,
+      'user',
+      'CPF'
+    );
+    RAISE EXCEPTION 'expected category format failure';
+  EXCEPTION
+    WHEN check_violation THEN
+      NULL;
+  END;
+END;
+$$;
+
+-- notes ciphertext up to 65536 accepted (10000 CJK encrypt ≈ 40045)
+DO $$
+DECLARE
+  v_notes text := 'v1:aa:bb:' || repeat('中', 40040);
+BEGIN
+  IF char_length(v_notes) > 65536 THEN
+    RAISE EXCEPTION 'test fixture too long';
+  END IF;
+  INSERT INTO public.calendar_events (
+    id, title, notes, starts_at, agent_id, actor_type
+  ) VALUES (
+    'c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4',
+    'v1:dGVzdA==:dGFn:bG9uZw==',
+    v_notes,
+    '2026-12-12T09:00:00Z',
+    NULL,
+    'user'
+  );
+  DELETE FROM public.calendar_events
+  WHERE id = 'c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4';
+END;
+$$;
+
+-- notes over 65536 rejected
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.calendar_events (
+      id, title, notes, starts_at, agent_id, actor_type
+    ) VALUES (
+      'c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4',
+      'v1:dGVzdA==:dGFn:bG9uZw==',
+      'v1:aa:bb:' || repeat('x', 65530),
+      '2026-12-12T09:00:00Z',
+      NULL,
+      'user'
+    );
+    RAISE EXCEPTION 'expected notes length failure';
   EXCEPTION
     WHEN check_violation THEN
       NULL;
