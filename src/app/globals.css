@@ -57,11 +57,32 @@
   --qj-radius: 12px;
   --qj-radius-sm: 8px;
   --qj-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  /* 间距尺度（方案 A） */
+  --qj-sp-0: 2px;
+  --qj-sp-1: 4px;
+  --qj-sp-2: 8px;
+  --qj-sp-3: 12px;
+  --qj-sp-4: 16px;
+  --qj-sp-5: 20px;
+  --qj-sp-6: 24px;
+  --qj-sp-7: 32px;
+  --qj-sp-8: 48px;
+  --qj-gutter: var(--qj-sp-4);
+  --qj-tab-pad-x: var(--qj-sp-3);
+  --qj-section-gap: var(--qj-sp-6);
+  --qj-card-pad: var(--qj-sp-4);
+  --qj-card-gap: var(--qj-sp-3);
   --qj-font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
     "Microsoft YaHei", "Segoe UI", sans-serif;
   --qj-font-display: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
   --background: var(--qj-bg);
   --foreground: var(--qj-ink);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --qj-gutter: var(--qj-sp-5);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
