@@ -1927,7 +1927,7 @@
   border-radius: 999px;
   border: 1.5px solid var(--qj-ag-outline, var(--qj-ag));
   background: color-mix(in srgb, var(--qj-ag) 12%, var(--qj-surface));
-  color: var(--qj-ag-ink);
+  color: var(--qj-ag-label);
   font-family: var(--qj-font-display);
   font-size: 0.75rem;
   font-weight: 700;
@@ -3221,6 +3221,8 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calMonthChip {
   --qj-ag: #1f5fbf;
   --qj-ag-ink: var(--qj-ag);
+  /* Label: text on surface / soft tint. Light follows ink; dark overrides to swatch. */
+  --qj-ag-label: var(--qj-ag-ink);
   --qj-ag-soft: color-mix(in srgb, var(--qj-ag) 12%, var(--qj-surface));
   --qj-accent: var(--qj-ag);
   --qj-accent-soft: var(--qj-ag-soft);
@@ -3264,7 +3266,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calMonthChip[data-ag="green"] {
   --qj-ag: #2a8a4a;
   --qj-ag-outline: #2a8a4a;
-  --qj-ag-ink: #217a3f;
+  --qj-ag-ink: #1f783d;
 }
 /* red — 顾明昭 */
 .qj-sealCard[data-ag="red"],
@@ -3274,7 +3276,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calMonthChip[data-ag="red"] {
   --qj-ag: #c62d2d;
   --qj-ag-outline: #c62d2d;
-  --qj-ag-ink: #c62d2d;
+  --qj-ag-ink: #bd2a2a;
 }
 /* purple — 林星遥 */
 .qj-sealCard[data-ag="purple"],
@@ -3294,7 +3296,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calMonthChip[data-ag="orange"] {
   --qj-ag: #ee7d22;
   --qj-ag-outline: #ad540d;
-  --qj-ag-ink: #ad540d;
+  --qj-ag-ink: #ab520b;
 }
 /* pink — 叶疏影 */
 .qj-sealCard[data-ag="pink"],
@@ -3304,7 +3306,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calMonthChip[data-ag="pink"] {
   --qj-ag: #ec6fae;
   --qj-ag-outline: #ce1b76;
-  --qj-ag-ink: #ce1b76;
+  --qj-ag-ink: #cc1974;
 }
 /* owner — 阁主（品牌绿 #2d5a47 light; dark keeps var(--qj-green)) */
 .qj-sealCard[data-ag="owner"],
@@ -3324,6 +3326,8 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip,
   .qj-calMonthChip {
     --qj-ag-soft: color-mix(in srgb, var(--qj-ag) 22%, var(--qj-surface));
+    /* Surface/tint text: match main role colour (swatch / accent), not filled-seal ink. */
+    --qj-ag-label: var(--qj-ag);
   }
   .qj-sealCard[data-ag="white"],
   .qj-agentBanner[data-ag="white"],
@@ -3340,6 +3344,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="blue"],
   .qj-calMonthChip[data-ag="blue"] {
     --qj-ag: #5b9cff;
+    --qj-ag-outline: #5b9cff;
     --qj-ag-ink: #5b9cff;
   }
   .qj-sealCard[data-ag="yellow"],
@@ -3357,6 +3362,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="green"],
   .qj-calMonthChip[data-ag="green"] {
     --qj-ag: #3dcc6e;
+    --qj-ag-outline: #3dcc6e;
     --qj-ag-ink: #3dcc6e;
   }
   .qj-sealCard[data-ag="red"],
@@ -3365,6 +3371,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="red"],
   .qj-calMonthChip[data-ag="red"] {
     --qj-ag: #ff6b6b;
+    --qj-ag-outline: #ff6b6b;
     --qj-ag-ink: #ff6b6b;
   }
   .qj-sealCard[data-ag="purple"],
@@ -3373,6 +3380,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="purple"],
   .qj-calMonthChip[data-ag="purple"] {
     --qj-ag: #b07cff;
+    --qj-ag-outline: #b07cff;
     --qj-ag-ink: #b07cff;
   }
   .qj-sealCard[data-ag="orange"],
@@ -3381,6 +3389,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="orange"],
   .qj-calMonthChip[data-ag="orange"] {
     --qj-ag: #ff9a4a;
+    --qj-ag-outline: #ff9a4a;
     --qj-ag-ink: #ff9a4a;
   }
   .qj-sealCard[data-ag="pink"],
@@ -3389,6 +3398,7 @@ details.k-det > summary h2 { margin: 0; }
   .qj-calEventChip[data-ag="pink"],
   .qj-calMonthChip[data-ag="pink"] {
     --qj-ag: #ff8fc8;
+    --qj-ag-outline: #ff8fc8;
     --qj-ag-ink: #ff8fc8;
   }
   /* owner dark: unchanged (was var(--qj-green) → #4a8f6e) */
@@ -3530,7 +3540,7 @@ details.k-det > summary h2 { margin: 0; }
 
 .qj-sealRole {
   margin: 0.1rem 0 0;
-  color: var(--qj-ag-ink);
+  color: var(--qj-ag-label);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -3642,7 +3652,7 @@ details.k-det > summary h2 { margin: 0; }
   margin: 0.2rem 0 0;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--qj-ag-ink);
+  color: var(--qj-ag-label);
 }
 
 .qj-agentBannerMeta {
@@ -4271,7 +4281,7 @@ details.k-det > summary h2 { margin: 0; }
   border-radius: 3px;
   border-left: 2px solid var(--qj-ag-outline, var(--qj-ag));
   background: color-mix(in srgb, var(--qj-ag) 14%, var(--qj-surface));
-  color: var(--qj-ag-ink);
+  color: var(--qj-ag-label);
 }
 
 .qj-calMonthMore {
