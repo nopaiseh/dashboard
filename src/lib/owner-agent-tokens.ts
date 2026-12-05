@@ -34,7 +34,6 @@ export function auditOwnerAgentToken(event: {
     | "revoke"
     | "create_agent"
     | "patch_token"
-    | "update_token_scopes"
     | "patch_agent"
     | "patch_agent_bot_id"
     | "archive_agent"
@@ -800,75 +799,6 @@ export async function patchAgentTokenMeta(
       revoked_at: updated.revoked_at,
     },
   };
-}
-
-export async function replaceAgentTokenDashboards(
-  supabase: SupabaseClient,
-  input: {
-    agentId: string;
-    tokenId: string;
-    categories: readonly string[];
-  },
-): Promise<
-  | { ok: true; categories: string[]; agentSlug: string }
-  | { ok: false; status: number; error: string }
-> {
-  const { data: agent, error: agentError } = await supabase
-    .from("agents")
-    .select("id, slug")
-    .eq("id", input.agentId)
-    .maybeSingle();
-  if (agentError) {
-    return { ok: false, status: 500, error: "failed to load agent" };
-  }
-  if (!agent) {
-    return { ok: false, status: 404, error: "agent not found" };
-  }
-
-  const { data: existing, error: loadError } = await supabase
-    .from("agent_tokens")
-    .select("id, agent_id, revoked_at")
-    .eq("id", input.tokenId)
-    .maybeSingle();
-  if (loadError) {
-    return { ok: false, status: 500, error: "failed to load token" };
-  }
-  if (!existing || existing.agent_id !== input.agentId) {
-    return { ok: false, status: 404, error: "token not found" };
-  }
-  if (existing.revoked_at) {
-    return { ok: false, status: 409, error: "token already revoked" };
-  }
-
-  const categories = canonicalizeDashboardCategories(input.categories);
-
-  const { error: rpcError } = await supabase.rpc(
-    "replace_agent_token_dashboards",
-    {
-      p_agent_id: input.agentId,
-      p_token_id: input.tokenId,
-      p_categories: categories,
-    },
-  );
-
-  if (rpcError) {
-    const code = (rpcError as { code?: string }).code;
-    if (code === "XJ404") {
-      return { ok: false, status: 404, error: "token not found" };
-    }
-    if (code === PG_ARCHIVED) {
-      return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
-    }
-    if (code === "XJ409") {
-      return { ok: false, status: 409, error: "token already revoked" };
-    }
-    if (code === "XJ400") {
-      return { ok: false, status: 400, error: "invalid categories" };
-    }
-    return { ok: false, status: 500, error: "failed to update scopes" };
-  }
-
-  return { ok: true, categories, agentSlug: agent.slug };
 }
 
 export type SetAgentDashboardAccessResult = {

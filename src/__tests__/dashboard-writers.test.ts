@@ -10,8 +10,6 @@ import {
 
 const AGENT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CHALLENGE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const CRED_ID = "cred-test";
 const SECTION_ID = "11111111-1111-4111-8111-111111111111";
 const KEY_V1 = Buffer.alloc(32, 1).toString("base64");
 
@@ -149,171 +147,7 @@ describe("owner dashboard writers API", () => {
     expect(res.status).toBe(401);
   });
 
-  it("POST adds writer with session + step-up", async () => {
-    vi.doMock("@/lib/origin", () => ({
-      assertSameOrigin: () => ({ ok: true }),
-      assertSameOriginGet: () => ({ ok: true }),
-    }));
-    vi.doMock("@/lib/auth-guard", () => ({
-      requireSession: async () => ({ ok: true }),
-    }));
-    vi.doMock("@/lib/require-request", () => ({
-      requireRequest: async () => undefined,
-    }));
-    vi.doMock("@/lib/passkey-step-up", () => ({
-      consumePasskeyAssertion: async () => ({
-        ok: true,
-        credentialId: CRED_ID,
-      }),
-    }));
-    vi.doMock("@/lib/supabase/server", () => ({
-      getServiceClient: () => ({
-        from: (table: string) => {
-          if (table === "agents") {
-            return {
-              select: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({
-                    data: { id: AGENT_A },
-                    error: null,
-                  }),
-                }),
-              }),
-            };
-          }
-          if (table === "dashboard_writers") {
-            return {
-              upsert: () => ({
-                select: () => ({
-                  maybeSingle: async () => ({
-                    data: {
-                      category: "bank",
-                      agent_id: AGENT_A,
-                      created_at: "2026-11-28T00:00:00.000Z",
-                    },
-                    error: null,
-                  }),
-                }),
-              }),
-            };
-          }
-
-          if (table === "agent_token_dashboards") {
-            return mockAgentTokenDashboardsAllowAny();
-          }
-          throw new Error(table);
-        },
-      }),
-    }));
-
-    const { createAgentTokenStepUpBinding } = await import(
-      "@/lib/agent-token-stepup"
-    );
-    const binding = await createAgentTokenStepUpBinding({
-      challengeId: CHALLENGE_ID,
-      action: "add_dashboard_writer",
-      agentId: AGENT_A,
-      category: "bank",
-    });
-
-    const { POST } = await import("@/app/api/owner/dashboard/writers/route");
-    const res = await POST(
-      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({
-          challenge_id: CHALLENGE_ID,
-          assertion: { id: CRED_ID },
-          binding,
-          category: "Bank",
-          agent_id: AGENT_A,
-        }),
-      }),
-    );
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as {
-      writer: { category: string; agent_id: string };
-    };
-    expect(body.writer).toEqual({
-      category: "bank",
-      agent_id: AGENT_A,
-      created_at: "2026-11-28T00:00:00.000Z",
-    });
-  });
-
-  it("DELETE removes writer with step-up", async () => {
-    vi.doMock("@/lib/origin", () => ({
-      assertSameOrigin: () => ({ ok: true }),
-      assertSameOriginGet: () => ({ ok: true }),
-    }));
-    vi.doMock("@/lib/auth-guard", () => ({
-      requireSession: async () => ({ ok: true }),
-    }));
-    vi.doMock("@/lib/require-request", () => ({
-      requireRequest: async () => undefined,
-    }));
-    vi.doMock("@/lib/passkey-step-up", () => ({
-      consumePasskeyAssertion: async () => ({
-        ok: true,
-        credentialId: CRED_ID,
-      }),
-    }));
-    vi.doMock("@/lib/supabase/server", () => ({
-      getServiceClient: () => ({
-        from: () => ({
-          delete: () => ({
-            eq: () => ({
-              eq: () => ({
-                select: () => ({
-                  maybeSingle: async () => ({
-                    data: { category: "bank", agent_id: AGENT_B },
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
-      }),
-    }));
-
-    const { createAgentTokenStepUpBinding } = await import(
-      "@/lib/agent-token-stepup"
-    );
-    const binding = await createAgentTokenStepUpBinding({
-      challengeId: CHALLENGE_ID,
-      action: "remove_dashboard_writer",
-      agentId: AGENT_B,
-      category: "bank",
-    });
-
-    const { DELETE } = await import("@/app/api/owner/dashboard/writers/route");
-    const res = await DELETE(
-      new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
-        method: "DELETE",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://nopaiseh.com",
-        },
-        body: JSON.stringify({
-          challenge_id: CHALLENGE_ID,
-          assertion: { id: CRED_ID },
-          binding,
-          category: "bank",
-          agent_id: AGENT_B,
-        }),
-      }),
-    );
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      removed: { category: "bank", agent_id: AGENT_B },
-    });
-  });
-
-  it("agent bearer cannot call owner writers API", async () => {
+  it("agent bearer cannot call owner writers GET", async () => {
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () => ({ ok: true }),
       assertSameOriginGet: () => ({ ok: true }),
@@ -329,22 +163,13 @@ describe("owner dashboard writers API", () => {
       requireRequest: async () => undefined,
     }));
 
-    const { POST } = await import("@/app/api/owner/dashboard/writers/route");
-    const res = await POST(
+    const { GET } = await import("@/app/api/owner/dashboard/writers/route");
+    const res = await GET(
       new Request("https://nopaiseh.com/api/owner/dashboard/writers", {
-        method: "POST",
         headers: {
-          "content-type": "application/json",
           origin: "https://nopaiseh.com",
           authorization: "Bearer xjg_at_fake",
         },
-        body: JSON.stringify({
-          challenge_id: CHALLENGE_ID,
-          assertion: { id: CRED_ID },
-          binding: "x",
-          category: "bank",
-          agent_id: AGENT_B,
-        }),
       }),
     );
     expect(res.status).toBe(401);

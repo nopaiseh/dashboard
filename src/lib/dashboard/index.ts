@@ -35,12 +35,10 @@ export {
   normalizeDashboardCategories,
 } from "@/lib/dashboard/category";
 export {
-  addDashboardWriter,
   assertAgentIsCategoryWriter,
   assertAgentTokenIsCategoryWriter,
   backfillDashboardWriters,
   listDashboardWriters,
-  removeDashboardWriter,
 } from "@/lib/dashboard/writers";
 export {
   canonicalizeDashboardCategories,

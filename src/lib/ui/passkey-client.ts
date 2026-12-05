@@ -303,38 +303,6 @@ export async function revokeAgentTokenWithPasskey(input: {
   }
 }
 
-/** @deprecated UI uses setAgentDashboardAccessWithPasskey instead. */
-export async function updateAgentTokenScopesWithPasskey(input: {
-  agentId: string;
-  tokenId: string;
-  categories: string[];
-}): Promise<{ categories: string[] }> {
-  const step = await assertWithBoundStepUp({
-    purpose: "step_up",
-    action: "update_agent_token_scopes",
-    agent_id: input.agentId,
-    token_id: input.tokenId,
-    categories: input.categories,
-  });
-  const res = await sessionFetch(
-    `/api/owner/agents/${input.agentId}/tokens/${input.tokenId}/dashboards`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        assertion: step.assertion,
-        challenge_id: step.challenge_id,
-        binding: step.binding,
-        categories: input.categories,
-      }),
-    },
-  );
-  if (!res.ok) {
-    throw new PasskeyError(await readError(res), res.status);
-  }
-  return (await res.json()) as { categories: string[] };
-}
-
 /** Whole-replace agent writers + active token scopes (passkey step-up). */
 export async function setAgentDashboardAccessWithPasskey(input: {
   agentId: string;

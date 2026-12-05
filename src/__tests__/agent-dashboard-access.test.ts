@@ -347,9 +347,8 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
     );
     const binding = await createAgentTokenStepUpBinding({
       challengeId: CHALLENGE_ID,
-      action: "update_agent_token_scopes",
+      action: "issue_agent_token",
       agentId: AGENT_A,
-      tokenId: TOKEN_A,
       categoriesHash: computeCategoriesHash(["bank"]),
     });
     const { res } = await putAccess({
