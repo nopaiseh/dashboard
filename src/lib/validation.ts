@@ -692,3 +692,95 @@ export const patchDashboardBlockSchema = z
       });
     }
   });
+
+const NOTES_MAX = BODY_MAX;
+const CALENDAR_CATEGORY_MAX = 64;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const CALENDAR_SPAN_MAX_DAYS = 366;
+
+function refineCalendarSpan(
+  val: {
+    starts_at: string;
+    ends_at?: string | null;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const start = new Date(val.starts_at);
+  if (Number.isNaN(start.getTime())) {
+    ctx.addIssue({
+      code: "custom",
+      message: "starts_at must be a valid datetime",
+      path: ["starts_at"],
+    });
+    return;
+  }
+  if (val.ends_at == null || val.ends_at === undefined) return;
+  const end = new Date(val.ends_at);
+  if (Number.isNaN(end.getTime())) {
+    ctx.addIssue({
+      code: "custom",
+      message: "ends_at must be a valid datetime",
+      path: ["ends_at"],
+    });
+    return;
+  }
+  if (end.getTime() < start.getTime()) {
+    ctx.addIssue({
+      code: "custom",
+      message: "ends_at must be >= starts_at",
+      path: ["ends_at"],
+    });
+  }
+  if (end.getTime() - start.getTime() > CALENDAR_SPAN_MAX_DAYS * MS_PER_DAY) {
+    ctx.addIssue({
+      code: "custom",
+      message: "event span must be <= 366 days",
+      path: ["ends_at"],
+    });
+  }
+}
+
+export const createCalendarEventSchema = z
+  .object({
+    title: z.string().min(1).max(TITLE_MAX),
+    notes: z.string().max(NOTES_MAX).optional(),
+    starts_at: z.string().datetime({ offset: true }),
+    ends_at: z.string().datetime({ offset: true }).nullable().optional(),
+    all_day: z.boolean().optional(),
+    category: z
+      .string()
+      .max(CALENDAR_CATEGORY_MAX)
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine(refineCalendarSpan);
+
+export const patchCalendarEventSchema = z
+  .object({
+    title: z.string().min(1).max(TITLE_MAX).optional(),
+    notes: z.string().max(NOTES_MAX).nullable().optional(),
+    starts_at: z.string().datetime({ offset: true }).optional(),
+    ends_at: z.string().datetime({ offset: true }).nullable().optional(),
+    all_day: z.boolean().optional(),
+    category: z
+      .string()
+      .max(CALENDAR_CATEGORY_MAX)
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (Object.keys(val).length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "at least one field required",
+      });
+    }
+    if (val.starts_at != null && val.ends_at !== undefined) {
+      refineCalendarSpan(
+        { starts_at: val.starts_at, ends_at: val.ends_at },
+        ctx,
+      );
+    }
+  });

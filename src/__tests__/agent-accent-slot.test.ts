@@ -1,38 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { agentAccentSlot } from "@/lib/agent-role-style";
+import {
+  agentAgAttr,
+  agentColourToken,
+  agentSealChar,
+  defaultOwnerSlugForCategory,
+} from "@/lib/agent-role-style";
 
-describe("agentAccentSlot", () => {
-  it("maps sort_order to slot via ((sort_order - 1) % 8) + 1", () => {
-    expect(agentAccentSlot(1, "ignored")).toBe(1);
-    expect(agentAccentSlot(2, "ignored")).toBe(2);
-    expect(agentAccentSlot(8, "ignored")).toBe(8);
-    expect(agentAccentSlot(9, "ignored")).toBe(1);
-    expect(agentAccentSlot(16, "ignored")).toBe(8);
-    expect(agentAccentSlot(17, "ignored")).toBe(1);
+describe("agent colour by slug", () => {
+  it("maps roster slugs to fixed colour tokens", () => {
+    expect(agentColourToken("shen-qingci")).toBe("white");
+    expect(agentColourToken("ji-anlan")).toBe("blue");
+    expect(agentColourToken("lu-yunshu")).toBe("yellow");
+    expect(agentColourToken("bai-zhining")).toBe("green");
+    expect(agentColourToken("gu-mingzhao")).toBe("red");
+    expect(agentColourToken("lin-xingyao")).toBe("purple");
+    expect(agentColourToken("su-zhiwei")).toBe("orange");
+    expect(agentColourToken("ye-shuying")).toBe("pink");
   });
 
-  it("uses positive modulo for sort_order <= 0", () => {
-    expect(agentAccentSlot(0, "ignored")).toBe(8);
-    expect(agentAccentSlot(-7, "ignored")).toBe(1);
+  it("is case-insensitive and ignores sort_order", () => {
+    expect(agentAgAttr("JI-ANLAN")).toBe("blue");
+    expect(agentAgAttr("unknown-agent")).toBe("");
   });
 
-  it("falls back to stable id hash when sort_order is nullish", () => {
-    const a = agentAccentSlot(null, "agent-aaa");
-    const b = agentAccentSlot(undefined, "agent-aaa");
-    const c = agentAccentSlot(null, "agent-bbb");
-    expect(a).toBe(b);
-    expect(a).toBeGreaterThanOrEqual(1);
-    expect(a).toBeLessThanOrEqual(8);
-    expect(c).toBeGreaterThanOrEqual(1);
-    expect(c).toBeLessThanOrEqual(8);
-    // Different ids should usually differ; assert stability + range only if same.
-    expect(typeof c).toBe("number");
+  it("defaults category owners", () => {
+    expect(defaultOwnerSlugForCategory("cpf")).toBe("ji-anlan");
+    expect(defaultOwnerSlugForCategory("bank")).toBe("ji-anlan");
+    expect(defaultOwnerSlugForCategory("subscription")).toBe("ji-anlan");
+    expect(defaultOwnerSlugForCategory("travel")).toBe("shen-qingci");
+    expect(defaultOwnerSlugForCategory("home")).toBeNull();
   });
 
-  it("covers all eight slots across consecutive sort_order values", () => {
-    const slots = [1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
-      agentAccentSlot(n, "x"),
-    );
-    expect(slots).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  it("picks seal char from CJK name", () => {
+    expect(agentSealChar("沈清辞")).toBe("辞");
+    expect(agentSealChar("")).toBe("专");
   });
 });

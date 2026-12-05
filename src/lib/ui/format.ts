@@ -78,6 +78,55 @@ export function formatShortDate(
   return `${month}月${day}日`;
 }
 
+/**
+ * Relative board/activity label: "N 分钟前" / "N 小时前", then today/yesterday/
+ * N days ago / month-day (via formatShortDate).
+ */
+export function formatRelativeTime(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+  timeZone = "Asia/Singapore",
+): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+
+  const diffMs = now.getTime() - d.getTime();
+  if (diffMs < 0) {
+    return formatShortDate(iso, now, timeZone);
+  }
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24 && formatYmd(d, timeZone) === formatYmd(now, timeZone)) {
+    return `${hours} 小时前`;
+  }
+  return formatShortDate(iso, now, timeZone);
+}
+
+/** Absolute local datetime for title / screen readers. */
+export function formatAbsoluteDateTime(
+  iso: string | null | undefined,
+  timeZone = "Asia/Singapore",
+): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}年${get("month")}月${get("day")}日 ${get("hour")}:${get("minute")}`;
+}
+
 export function formatDueDate(
   iso: string | null | undefined,
   now: Date = new Date(),

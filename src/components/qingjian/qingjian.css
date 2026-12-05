@@ -60,7 +60,8 @@
   }
 }
 
-.qj-visuallyHidden {
+.qj-visuallyHidden,
+.qj-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1853,6 +1854,7 @@
 }
 
 .qj-boardCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -1865,16 +1867,35 @@
   text-decoration: none;
   color: inherit;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  --qj-ag: var(--qj-green);
+  --qj-ag-ink: var(--qj-ag);
+}
+
+.qj-boardCardAccent {
+  position: absolute;
+  left: 0;
+  top: 0.85rem;
+  bottom: 0.85rem;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--qj-ag);
 }
 
 .qj-boardCard:hover {
-  border-color: color-mix(in srgb, var(--qj-green) 40%, var(--qj-line));
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--qj-green) 12%, transparent);
+  border-color: color-mix(in srgb, var(--qj-ag) 45%, var(--qj-line));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--qj-ag) 12%, transparent);
 }
 
 .qj-boardCard:focus-visible {
-  outline: 2px solid var(--qj-green);
+  outline: 2px solid var(--qj-ag);
   outline-offset: 2px;
+}
+
+.qj-boardCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .qj-boardCardTitle {
@@ -1884,6 +1905,35 @@
   font-weight: 700;
   color: var(--qj-ink);
   letter-spacing: 0.02em;
+}
+
+.qj-boardCardOwner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.qj-boardCardSeal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--qj-ag);
+  background: color-mix(in srgb, var(--qj-ag) 12%, var(--qj-surface));
+  color: var(--qj-ag-ink);
+  font-family: var(--qj-font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.qj-boardCardPlus {
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .qj-boardCardSummary {
@@ -3158,83 +3208,177 @@ details.k-det > summary h2 { margin: 0; }
   }
 }
 
-/* —— 专员印章卡（方案 2） —— */
-/* Slot accents via data-accent (CSP: no inline style).
-   Palette option P3 (high distinguishability), sRGB hex — not display-p3. */
+/* —— 专员印章卡 / 看板边 / 日程芯片：data-ag 定色（CSP: 禁止 inline style）——
+   颜色只用于印章、描边与日程芯片，从不单独表达状态。 */
 .qj-sealCard,
-.qj-agentBanner {
-  --qj-accent: #0369a2;
-  --qj-accent-soft: color-mix(in srgb, var(--qj-accent) 12%, var(--qj-surface));
+.qj-agentBanner,
+.qj-boardCard,
+.qj-calEventChip,
+.qj-calMonthChip {
+  --qj-ag: #1f5fbf;
+  --qj-ag-ink: var(--qj-ag);
+  --qj-ag-soft: color-mix(in srgb, var(--qj-ag) 12%, var(--qj-surface));
+  --qj-accent: var(--qj-ag);
+  --qj-accent-soft: var(--qj-ag-soft);
 }
-.qj-sealCard[data-accent="1"],
-.qj-agentBanner[data-accent="1"] {
-  --qj-accent: #0369a2;
+
+/* white — 沈清辞 */
+.qj-sealCard[data-ag="white"],
+.qj-agentBanner[data-ag="white"],
+.qj-boardCard[data-ag="white"],
+.qj-calEventChip[data-ag="white"],
+.qj-calMonthChip[data-ag="white"] {
+  --qj-ag: #f7f8f7;
+  --qj-ag-outline: #5f6b65;
+  --qj-ag-ink: #1a1a1a;
 }
-.qj-sealCard[data-accent="2"],
-.qj-agentBanner[data-accent="2"] {
-  --qj-accent: #3b3a8f;
+/* blue — 纪安澜 */
+.qj-sealCard[data-ag="blue"],
+.qj-agentBanner[data-ag="blue"],
+.qj-boardCard[data-ag="blue"],
+.qj-calEventChip[data-ag="blue"],
+.qj-calMonthChip[data-ag="blue"] {
+  --qj-ag: #1f5fbf;
+  --qj-ag-ink: #1f5fbf;
 }
-.qj-sealCard[data-accent="3"],
-.qj-agentBanner[data-accent="3"] {
-  --qj-accent: #b02a52;
+/* yellow — 陆云舒 */
+.qj-sealCard[data-ag="yellow"],
+.qj-agentBanner[data-ag="yellow"],
+.qj-boardCard[data-ag="yellow"],
+.qj-calEventChip[data-ag="yellow"],
+.qj-calMonthChip[data-ag="yellow"] {
+  --qj-ag: #f0c020;
+  --qj-ag-outline: #8a6a00;
+  --qj-ag-ink: #8a6a00;
 }
-.qj-sealCard[data-accent="4"],
-.qj-agentBanner[data-accent="4"] {
-  --qj-accent: #296c65;
+/* green — 白芷宁 */
+.qj-sealCard[data-ag="green"],
+.qj-agentBanner[data-ag="green"],
+.qj-boardCard[data-ag="green"],
+.qj-calEventChip[data-ag="green"],
+.qj-calMonthChip[data-ag="green"] {
+  --qj-ag: #2a8a4a;
+  --qj-ag-ink: #2a8a4a;
 }
-.qj-sealCard[data-accent="5"],
-.qj-agentBanner[data-accent="5"] {
-  --qj-accent: #5a4c00;
+/* red — 顾明昭 */
+.qj-sealCard[data-ag="red"],
+.qj-agentBanner[data-ag="red"],
+.qj-boardCard[data-ag="red"],
+.qj-calEventChip[data-ag="red"],
+.qj-calMonthChip[data-ag="red"] {
+  --qj-ag: #c62d2d;
+  --qj-ag-ink: #c62d2d;
 }
-.qj-sealCard[data-accent="6"],
-.qj-agentBanner[data-accent="6"] {
-  --qj-accent: #a0287a;
+/* purple — 林星遥 */
+.qj-sealCard[data-ag="purple"],
+.qj-agentBanner[data-ag="purple"],
+.qj-boardCard[data-ag="purple"],
+.qj-calEventChip[data-ag="purple"],
+.qj-calMonthChip[data-ag="purple"] {
+  --qj-ag: #7b3fb5;
+  --qj-ag-ink: #7b3fb5;
 }
-.qj-sealCard[data-accent="7"],
-.qj-agentBanner[data-accent="7"] {
-  --qj-accent: #0b5a34;
+/* orange — 苏知微 */
+.qj-sealCard[data-ag="orange"],
+.qj-agentBanner[data-ag="orange"],
+.qj-boardCard[data-ag="orange"],
+.qj-calEventChip[data-ag="orange"],
+.qj-calMonthChip[data-ag="orange"] {
+  --qj-ag: #ee7d22;
+  --qj-ag-ink: #ee7d22;
 }
-.qj-sealCard[data-accent="8"],
-.qj-agentBanner[data-accent="8"] {
-  --qj-accent: #9a5418;
+/* pink — 叶疏影 */
+.qj-sealCard[data-ag="pink"],
+.qj-agentBanner[data-ag="pink"],
+.qj-boardCard[data-ag="pink"],
+.qj-calEventChip[data-ag="pink"],
+.qj-calMonthChip[data-ag="pink"] {
+  --qj-ag: #ec6fae;
+  --qj-ag-ink: #ec6fae;
+}
+/* owner — 阁主（品牌绿） */
+.qj-sealCard[data-ag="owner"],
+.qj-agentBanner[data-ag="owner"],
+.qj-boardCard[data-ag="owner"],
+.qj-calEventChip[data-ag="owner"],
+.qj-calMonthChip[data-ag="owner"] {
+  --qj-ag: var(--qj-green);
+  --qj-ag-ink: var(--qj-green);
 }
 
 @media (prefers-color-scheme: dark) {
   .qj-sealCard,
-  .qj-agentBanner {
-    --qj-accent-soft: color-mix(in srgb, var(--qj-accent) 22%, var(--qj-surface));
+  .qj-agentBanner,
+  .qj-boardCard,
+  .qj-calEventChip,
+  .qj-calMonthChip {
+    --qj-ag-soft: color-mix(in srgb, var(--qj-ag) 22%, var(--qj-surface));
   }
-  .qj-sealCard[data-accent="1"],
-  .qj-agentBanner[data-accent="1"] {
-    --qj-accent: #56bbce;
+  .qj-sealCard[data-ag="white"],
+  .qj-agentBanner[data-ag="white"],
+  .qj-boardCard[data-ag="white"],
+  .qj-calEventChip[data-ag="white"],
+  .qj-calMonthChip[data-ag="white"] {
+    --qj-ag: #e8ece9;
+    --qj-ag-outline: #aeb8b2;
+    --qj-ag-ink: #121614;
   }
-  .qj-sealCard[data-accent="2"],
-  .qj-agentBanner[data-accent="2"] {
-    --qj-accent: #9aa8ff;
+  .qj-sealCard[data-ag="blue"],
+  .qj-agentBanner[data-ag="blue"],
+  .qj-boardCard[data-ag="blue"],
+  .qj-calEventChip[data-ag="blue"],
+  .qj-calMonthChip[data-ag="blue"] {
+    --qj-ag: #5b9cff;
+    --qj-ag-ink: #5b9cff;
   }
-  .qj-sealCard[data-accent="3"],
-  .qj-agentBanner[data-accent="3"] {
-    --qj-accent: #fb887f;
+  .qj-sealCard[data-ag="yellow"],
+  .qj-agentBanner[data-ag="yellow"],
+  .qj-boardCard[data-ag="yellow"],
+  .qj-calEventChip[data-ag="yellow"],
+  .qj-calMonthChip[data-ag="yellow"] {
+    --qj-ag: #ffd84a;
+    --qj-ag-outline: #d1aa29;
+    --qj-ag-ink: #d1aa29;
   }
-  .qj-sealCard[data-accent="4"],
-  .qj-agentBanner[data-accent="4"] {
-    --qj-accent: #abe2d3;
+  .qj-sealCard[data-ag="green"],
+  .qj-agentBanner[data-ag="green"],
+  .qj-boardCard[data-ag="green"],
+  .qj-calEventChip[data-ag="green"],
+  .qj-calMonthChip[data-ag="green"] {
+    --qj-ag: #3dcc6e;
+    --qj-ag-ink: #3dcc6e;
   }
-  .qj-sealCard[data-accent="5"],
-  .qj-agentBanner[data-accent="5"] {
-    --qj-accent: #d1aa29;
+  .qj-sealCard[data-ag="red"],
+  .qj-agentBanner[data-ag="red"],
+  .qj-boardCard[data-ag="red"],
+  .qj-calEventChip[data-ag="red"],
+  .qj-calMonthChip[data-ag="red"] {
+    --qj-ag: #ff6b6b;
+    --qj-ag-ink: #ff6b6b;
   }
-  .qj-sealCard[data-accent="6"],
-  .qj-agentBanner[data-accent="6"] {
-    --qj-accent: #e99ad6;
+  .qj-sealCard[data-ag="purple"],
+  .qj-agentBanner[data-ag="purple"],
+  .qj-boardCard[data-ag="purple"],
+  .qj-calEventChip[data-ag="purple"],
+  .qj-calMonthChip[data-ag="purple"] {
+    --qj-ag: #b07cff;
+    --qj-ag-ink: #b07cff;
   }
-  .qj-sealCard[data-accent="7"],
-  .qj-agentBanner[data-accent="7"] {
-    --qj-accent: #2cc28f;
+  .qj-sealCard[data-ag="orange"],
+  .qj-agentBanner[data-ag="orange"],
+  .qj-boardCard[data-ag="orange"],
+  .qj-calEventChip[data-ag="orange"],
+  .qj-calMonthChip[data-ag="orange"] {
+    --qj-ag: #ff9a4a;
+    --qj-ag-ink: #ff9a4a;
   }
-  .qj-sealCard[data-accent="8"],
-  .qj-agentBanner[data-accent="8"] {
-    --qj-accent: #f4b066;
+  .qj-sealCard[data-ag="pink"],
+  .qj-agentBanner[data-ag="pink"],
+  .qj-boardCard[data-ag="pink"],
+  .qj-calEventChip[data-ag="pink"],
+  .qj-calMonthChip[data-ag="pink"] {
+    --qj-ag: #ff8fc8;
+    --qj-ag-ink: #ff8fc8;
   }
 }
 
@@ -3257,13 +3401,17 @@ details.k-det > summary h2 { margin: 0; }
 }
 
 .qj-sealCard:hover {
-  border-color: color-mix(in srgb, var(--qj-accent) 45%, var(--qj-line));
+  border-color: color-mix(
+    in srgb,
+    var(--qj-ag-outline, var(--qj-ag)) 45%,
+    var(--qj-line)
+  );
   box-shadow: 0 4px 14px rgb(0 0 0 / 6%);
   transform: translateY(-1px);
 }
 
 .qj-sealCard:focus-visible {
-  outline: 2px solid var(--qj-accent);
+  outline: 2px solid var(--qj-ag-outline, var(--qj-ag));
   outline-offset: 2px;
 }
 
@@ -3271,7 +3419,7 @@ details.k-det > summary h2 { margin: 0; }
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: var(--qj-accent);
+  background: var(--qj-ag);
 }
 
 .qj-sealAvatarWrap {
@@ -3293,13 +3441,21 @@ details.k-det > summary h2 { margin: 0; }
   height: 2.75rem;
   margin: 0;
   border-radius: 50%;
-  border: 1.5px solid var(--qj-accent);
-  background: var(--qj-accent-soft);
-  color: var(--qj-accent);
+  border: 1.5px solid var(--qj-ag-outline, var(--qj-ag));
+  background: var(--qj-ag-soft);
+  color: var(--qj-ag-ink);
   font-family: var(--qj-font-display);
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1;
+}
+
+/* 近白实心印章：用描边区分，字色用 ink 保证对比 */
+.qj-sealCard[data-ag="white"] .qj-sealAvatar,
+.qj-agentBanner[data-ag="white"] .qj-sealAvatar {
+  background: var(--qj-ag);
+  border-color: var(--qj-ag-outline);
+  color: var(--qj-ag-ink);
 }
 
 .qj-sealAvatarLg {
@@ -3798,4 +3954,323 @@ details.k-det > summary h2 { margin: 0; }
     align-items: stretch;
   }
   .k-subListVal { text-align: left; }
+}
+
+/* —— 首页 / 月历日程 —— */
+.qj-homeCal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 0 1rem;
+  border-bottom: 1px solid var(--qj-line);
+}
+
+.qj-homeCalHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.qj-homeCalTitle {
+  margin: 0;
+  font-family: var(--qj-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.qj-homeCalMonthLink {
+  color: var(--qj-green);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.qj-homeCalMonthLink:hover,
+.qj-homeCalMonthLink:focus-visible {
+  text-decoration: underline;
+}
+
+.qj-homeCalStrip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.qj-homeCalDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.15rem;
+  border-radius: var(--qj-radius-sm);
+  border: 1px solid transparent;
+  min-height: 3.1rem;
+}
+
+.qj-homeCalDayToday {
+  border-color: var(--qj-green);
+  background: var(--qj-green-soft);
+}
+
+.qj-homeCalDow {
+  font-size: 0.7rem;
+  color: var(--qj-ink-muted);
+}
+
+.qj-homeCalDom {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.qj-homeCalDot {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--qj-green);
+  margin-top: 0.1rem;
+}
+
+.qj-homeCalAgendaTitle {
+  margin: 0 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--qj-ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.qj-homeCalEmpty {
+  margin: 0;
+  color: var(--qj-ink-muted);
+  font-size: 0.875rem;
+}
+
+.qj-homeCalList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.qj-calEventChip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--qj-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--qj-ag-outline, var(--qj-ag)) 40%, var(--qj-line));
+  background: color-mix(in srgb, var(--qj-ag) 8%, var(--qj-surface));
+}
+
+.qj-calEventSeal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--qj-ag-outline, var(--qj-ag));
+  background: var(--qj-ag-soft);
+  color: var(--qj-ag-ink);
+  font-family: var(--qj-font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.qj-calEventChip[data-ag="white"] .qj-calEventSeal {
+  background: var(--qj-ag);
+}
+
+.qj-calEventBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.qj-calEventTitle {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--qj-ink);
+}
+
+.qj-calEventMeta {
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.qj-homeCalUpcomingMobile {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .qj-homeCalUpcomingMobile {
+    display: block;
+  }
+}
+
+.qj-homeCalActions {
+  margin: 0.35rem 0 0;
+}
+
+.qj-calEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius);
+  background: var(--qj-bg-soft);
+}
+
+.qj-calEditorTitle {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.qj-calField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--qj-ink-muted);
+}
+
+.qj-calField input,
+.qj-calField textarea {
+  font: inherit;
+  color: var(--qj-ink);
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-control-border);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.4rem 0.5rem;
+}
+
+.qj-calCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+}
+
+.qj-calEditorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.qj-calEditorError {
+  margin: 0;
+  color: var(--qj-danger);
+  font-size: 0.8125rem;
+}
+
+.qj-calMonthHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.qj-calMonthGrid {
+  margin: 0.5rem 0 1.25rem;
+}
+
+.qj-calMonthDow,
+.qj-calMonthWeek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.qj-calMonthDowCell {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--qj-ink-muted);
+  padding: 0.25rem;
+}
+
+.qj-calMonthBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.qj-calMonthCell {
+  min-height: 4.5rem;
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius-sm);
+  padding: 0.25rem;
+  background: var(--qj-surface);
+}
+
+.qj-calMonthCellMuted {
+  opacity: 0.45;
+}
+
+.qj-calMonthCellToday {
+  border-color: var(--qj-green);
+  box-shadow: inset 0 0 0 1px var(--qj-green);
+}
+
+.qj-calMonthCellDom {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.15rem;
+}
+
+.qj-calMonthCellEvents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.qj-calMonthChip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  padding: 0.1rem 0.2rem;
+  border-radius: 3px;
+  border-left: 2px solid var(--qj-ag-outline, var(--qj-ag));
+  background: color-mix(in srgb, var(--qj-ag) 14%, var(--qj-surface));
+  color: var(--qj-ink);
+}
+
+.qj-calMonthMore {
+  font-size: 0.65rem;
+  color: var(--qj-ink-muted);
+}
+
+.qj-calMonthAgenda h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 639px) {
+  .qj-calMonthCell {
+    min-height: 2.75rem;
+  }
+  .qj-calMonthChip {
+    font-size: 0;
+  }
+  .qj-calMonthChip > span[aria-hidden] {
+    font-size: 0.65rem;
+  }
 }
