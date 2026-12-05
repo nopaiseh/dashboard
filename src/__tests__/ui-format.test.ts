@@ -35,6 +35,22 @@ describe("ui format", () => {
     expect(formatDueDate("2026-11-26T23:00:00+08:00", now)).toBe("今天");
   });
 
+  it("formats minute/hour relative labels", async () => {
+    const { formatRelativeTime, formatAbsoluteDateTime } = await import(
+      "@/lib/ui/format"
+    );
+    const now = new Date("2026-11-26T12:00:00+08:00");
+    expect(formatRelativeTime("2026-11-26T11:40:00+08:00", now)).toBe(
+      "20 分钟前",
+    );
+    expect(formatRelativeTime("2026-11-26T09:00:00+08:00", now)).toBe(
+      "3 小时前",
+    );
+    expect(formatAbsoluteDateTime("2026-11-26T11:40:00+08:00")).toMatch(
+      /2026年11月26日/,
+    );
+  });
+
   it("formats archive month-day without「今天」", () => {
     expect(formatMonthDay("2026-12-01T08:00:00.000Z")).toMatch(/^\d+月\d+日$/);
     expect(formatMonthDay("2026-11-26T04:00:00.000Z")).toMatch(/11月26日/);

@@ -94,15 +94,49 @@ describe("board summary helpers", () => {
     expect(boardConclusionSummary(section)).toBe("示例结论标题");
   });
 
-  it("builds one card per normalized category and pins cpf first", () => {
+  it("builds one card per normalized category sorted by last-updated desc", () => {
     const cards = buildBoardCards(SAMPLE_DASHBOARD.sections, FIXED_NOW);
-    expect(cards.map((c) => c.category)).toEqual(["cpf", "travel"]);
-    expect(cards[0].href).toBe("/dashboard/cpf");
-    expect(cards[0].name).toBe("公积金");
+    // Fixture timestamps are equal → stable tie-break by category name.
+    expect(cards.map((c) => c.category).sort()).toEqual(["cpf", "travel"]);
+    expect(new Set(cards.map((c) => c.category))).toEqual(
+      new Set(["cpf", "travel"]),
+    );
     expect(cards[0].summary.length).toBeGreaterThan(0);
     expect(cards[0].updatedLabel).toMatch(/^更新于/);
-    expect(cards[1].href).toBe("/dashboard/travel");
-    expect(cards[1].name).toBe("旅行");
+    expect(cards[0].updatedAbsolute).toMatch(/更新于/);
+  });
+
+  it("orders home cards by last-updated, not CPF pin", () => {
+    const sections = [
+      sectionStub({
+        id: "sec-cpf",
+        category: "cpf",
+        updated_at: "2026-11-10T00:00:00.000Z",
+        blocks: [
+          textBlock(
+            "blk-cpf",
+            "sec-cpf",
+            { block_key: "cpf_conclusion", title: "旧公积金" },
+            "2026-11-10T00:00:00.000Z",
+          ),
+        ],
+      }),
+      sectionStub({
+        id: "sec-travel",
+        category: "travel",
+        updated_at: "2026-11-27T00:00:00.000Z",
+        blocks: [
+          textBlock(
+            "blk-tr",
+            "sec-travel",
+            { title: "新旅行" },
+            "2026-11-27T00:00:00.000Z",
+          ),
+        ],
+      }),
+    ];
+    const cards = buildBoardCards(sections, FIXED_NOW);
+    expect(cards.map((c) => c.category)).toEqual(["travel", "cpf"]);
   });
 
   it("groups same-category sections (case variants) into one card", () => {

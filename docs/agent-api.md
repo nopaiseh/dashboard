@@ -435,6 +435,64 @@ curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/
 
 ---
 
+## 日历事件
+
+任意**未归档**专员均可创建日程（**无需**新的看板写入权限）。标题 / 备注走与 items 相同的应用层 AES-GCM 信封（AAD=`calendar_events:{id}:{column}:v{N}`）。  
+编辑 / 软删除仅限**自己创建**的事件（条件更新 `id` + `agent_id` + `deleted_at IS NULL`）。DELETE = 软删除（写 `deleted_at`）。限流与鉴权同其他 Agent API（`resolveAgentFromRequest`，有效令牌 **60/分**）。
+
+### POST `/api/agent/calendar/events` — 新建
+
+```bash
+curl -sS -X POST 'https://nopaiseh.com/api/agent/calendar/events' \
+  -H 'Authorization: Bearer '"$SISTER_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "下周对账提醒",
+    "notes": "核对银行看板余额",
+    "starts_at": "2026-12-10T10:00:00.000Z",
+    "ends_at": "2026-12-10T10:30:00.000Z",
+    "all_day": false,
+    "category": "bank"
+  }'
+```
+
+字段（`.strict()`）：
+
+| 字段 | 说明 |
+|------|------|
+| `title` | 必填，≤200 |
+| `notes` | 可选，≤10000 |
+| `starts_at` | 必填；ISO datetime（须带偏移） |
+| `ends_at` | 可选 / `null`；≥ `starts_at`；跨度 ≤366 天 |
+| `all_day` | 可选，默认 `false` |
+| `category` | 可选；看板分类标签（规范化小写） |
+
+成功：`201`，body 含解密后的 `event`。含疑似 NRIC / FIN 等隐私内容 → `400`。
+
+### PATCH `/api/agent/calendar/events/:id` — 更新自己的事件
+
+```bash
+curl -sS -X PATCH 'https://nopaiseh.com/api/agent/calendar/events/EVENT_UUID' \
+  -H 'Authorization: Bearer '"$SISTER_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"改期后的标题","starts_at":"2026-12-11T09:00:00.000Z"}'
+```
+
+非己 / 已删 → `404`。
+
+### DELETE `/api/agent/calendar/events/:id` — 软删除自己的事件
+
+```bash
+curl -sS -X DELETE 'https://nopaiseh.com/api/agent/calendar/events/EVENT_UUID' \
+  -H 'Authorization: Bearer '"$SISTER_TOKEN"
+```
+
+成功：`{ "ok": true }`。非己 / 已删 → `404`。
+
+阁主在登录会话下可读首页本周 / `/calendar` 本月（service client，范围限制，约 300 条上限），并可经 `/api/owner/calendar/events` 增改、软删**任意**事件（无需通行密钥 step-up）。
+
+---
+
 ## 错误码速查
 
 | 状态 | 含义 |

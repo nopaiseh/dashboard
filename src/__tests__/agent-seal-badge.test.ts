@@ -25,13 +25,13 @@ describe("AgentSealAvatar badge", () => {
 });
 
 describe("AgentSealCard sort_order > 8", () => {
-  it("keeps data-accent slot and shows badge", () => {
+  it("uses data-ag from slug and shows badge", () => {
     const card: SisterCard = {
       agent: {
         id: "a9",
-        slug: "slot-nine",
-        name: "第九",
-        area: "测试",
+        slug: "shen-qingci",
+        name: "沈清辞",
+        area: "秘书",
         bot_id: null,
         created_at: "2026-01-01T00:00:00.000Z",
         archived_at: null,
@@ -44,7 +44,8 @@ describe("AgentSealCard sort_order > 8", () => {
       activeTokenCount: 0,
     };
     const html = renderToStaticMarkup(createElement(AgentSealCard, { card }));
-    expect(html).toContain('data-accent="1"'); // ((9-1)%8)+1
+    expect(html).toContain('data-ag="white"');
+    expect(html).not.toContain("data-accent");
     expect(html).not.toContain("data-state");
     expect(html).toContain('data-badge="9"');
     expect(html).toContain('aria-label="第 9 位"');
