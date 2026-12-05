@@ -4284,6 +4284,13 @@ details.k-det > summary h2 { margin: 0; }
   color: var(--qj-ag-label);
 }
 
+/* Dark: month chip titles use theme ink (main), not agent label/swatch. */
+@media (prefers-color-scheme: dark) {
+  .qj-calMonthChip {
+    color: var(--qj-ink);
+  }
+}
+
 .qj-calMonthMore {
   font-size: 0.65rem;
   color: var(--qj-ink-muted);

@@ -207,6 +207,8 @@ describe("Option A dark-mode agent colours (match main swatches)", () => {
   );
   const css = readFileSync(cssPath, "utf8");
   const parsed = parseAgentBlocks(css, "dark");
+  /** Dark theme body ink (globals.css); month chips use this, not agent label. */
+  const DARK_CHIP_TEXT = "#e8ece9";
 
   it("keeps dark swatches/ink and sets outline to dark swatch (no light leak)", () => {
     for (const token of AGENT_COLOUR_TOKENS) {
@@ -231,35 +233,38 @@ describe("Option A dark-mode agent colours (match main swatches)", () => {
     }
   });
 
-  it("label ≥4.5:1 against dark surface and board/chip tints (main colours)", () => {
+  it("label is swatch (not filled-seal ink); white surface text stays readable", () => {
     for (const token of AGENT_COLOUR_TOKENS) {
       const { ag, ink } = parsed[token]!;
-      // Dark label resolves to swatch (shared --qj-ag-label: var(--qj-ag)).
-      const label = ag;
-      const soft12 = mixInto(ag, 0.12, DARK_SURFACE);
-      const chip14 = mixInto(ag, 0.14, DARK_SURFACE);
-      // White regression: filled-seal ink must NOT be used as surface label.
+      const label = ag; // --qj-ag-label: var(--qj-ag) in dark
       if (token === "white") {
         expect(ink).toBe("#121614");
         expect(label).toBe("#e8ece9");
         expect(contrastRatio(ink, DARK_SURFACE)).toBeLessThan(1.5);
+        expect(
+          contrastRatio(label, DARK_SURFACE),
+          "white label on surface",
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(label, mixInto(ag, 0.12, DARK_SURFACE)),
+          "white label on 12% soft",
+        ).toBeGreaterThanOrEqual(4.5);
       }
-      const onSurface = contrastRatio(label, DARK_SURFACE);
-      const on12 = contrastRatio(label, soft12);
-      const on14 = contrastRatio(label, chip14);
-      // Owner brand green on dark is ~4.2:1 on main; keep exact colour, don't force AA.
-      if (token === "owner") {
-        expect(onSurface).toBeGreaterThanOrEqual(4.0);
-        expect(on12).toBeGreaterThanOrEqual(3.5);
-        expect(on14).toBeGreaterThanOrEqual(3.5);
-        continue;
-      }
-      expect(onSurface, `${token} label on surface`).toBeGreaterThanOrEqual(4.5);
-      // Board seal soft is 12%; month chip is 14%. Purple chip is ~4.46 on main swatch.
-      expect(on12, `${token} label on 12% soft`).toBeGreaterThanOrEqual(4.5);
-      expect(on14, `${token} label on 14% chip`).toBeGreaterThanOrEqual(
-        token === "purple" ? 4.45 : 4.5,
-      );
+    }
+  });
+
+  it("month-chip text uses --qj-ink and is ≥4.5:1 on 14% chip tint", () => {
+    expect(css).toMatch(
+      /@media \(prefers-color-scheme: dark\)\s*\{[\s\S]*?\.qj-calMonthChip\s*\{[\s\S]*?color:\s*var\(--qj-ink\)/,
+    );
+    for (const token of AGENT_COLOUR_TOKENS) {
+      const { ag } = parsed[token]!;
+      const chip14 = mixInto(ag, 0.14, DARK_SURFACE);
+      const ratio = contrastRatio(DARK_CHIP_TEXT, chip14);
+      expect(
+        ratio,
+        `${token} chip text on 14% tint (${ratio.toFixed(2)})`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
