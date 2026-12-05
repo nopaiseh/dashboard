@@ -69,6 +69,7 @@ jobs:
           PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/issue_agent_token_with_dashboards.sql
           PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/agents_archive_sort_seed.sql
           PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/agent_update_atomic.sql
+          PGPASSWORD=dashboard psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/set_agent_dashboard_access_one_token.sql
           PGPASSWORD=dashboard ./scripts/verify-drop-goals-guard.sh
 
       - name: Lint
