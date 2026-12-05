@@ -184,25 +184,8 @@ export const stepUpOptionsSchema = z.union([
   z
     .object({
       purpose: z.literal("step_up"),
-      action: z.literal("add_dashboard_writer"),
-      category: z.string().min(1).max(64),
+      action: z.literal("set_agent_dashboard_access"),
       agent_id: z.string().uuid(),
-    })
-    .strict(),
-  z
-    .object({
-      purpose: z.literal("step_up"),
-      action: z.literal("remove_dashboard_writer"),
-      category: z.string().min(1).max(64),
-      agent_id: z.string().uuid(),
-    })
-    .strict(),
-  z
-    .object({
-      purpose: z.literal("step_up"),
-      action: z.literal("update_agent_token_scopes"),
-      agent_id: z.string().uuid(),
-      token_id: z.string().uuid(),
       categories: dashboardCategoriesInputSchema,
     })
     .strict(),
@@ -392,8 +375,11 @@ export const patchAgentTokenSchema = z
     message: "name or alias required",
   });
 
-/** Replace per-token dashboard whitelist (passkey step-up). */
-export const updateAgentTokenScopesSchema = z
+/**
+ * Replace an agent's dashboard write access (writers + all active token
+ * scopes) via set_agent_dashboard_access RPC. Passkey step-up required.
+ */
+export const setAgentDashboardAccessSchema = z
   .object({
     assertion: webauthnCredentialPayloadSchema,
     challenge_id: z.string().uuid(),
@@ -401,24 +387,6 @@ export const updateAgentTokenScopesSchema = z
     categories: dashboardCategoriesInputSchema,
   })
   .strict();
-
-/** Owner adds a writer for a dashboard category. */
-export const addDashboardWriterSchema = z
-  .object({
-    assertion: webauthnCredentialPayloadSchema,
-    challenge_id: z.string().uuid(),
-    binding: z.string().min(1).max(4096),
-    category: z.string().min(1).max(64),
-    agent_id: z.string().uuid(),
-  })
-  .strict()
-  .transform((val) => ({
-    ...val,
-    category: normalizeDashboardCategory(val.category),
-  }));
-
-/** Owner removes a writer for a dashboard category. */
-export const removeDashboardWriterSchema = addDashboardWriterSchema;
 
 export const inviteSchema = z
   .object({

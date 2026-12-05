@@ -168,7 +168,7 @@ export async function POST(request: Request) {
       : undefined;
   const categoriesHash =
     parsed.data.action === "issue_agent_token" ||
-    parsed.data.action === "update_agent_token_scopes"
+    parsed.data.action === "set_agent_dashboard_access"
       ? computeCategoriesHash(categories ?? [])
       : undefined;
 
@@ -179,10 +179,6 @@ export async function POST(request: Request) {
       "agent_id" in parsed.data ? parsed.data.agent_id : undefined,
     tokenId:
       "token_id" in parsed.data ? parsed.data.token_id : undefined,
-    category:
-      "category" in parsed.data
-        ? String(parsed.data.category).trim().toLowerCase()
-        : undefined,
     categoriesHash,
     botId:
       "bot_id" in parsed.data

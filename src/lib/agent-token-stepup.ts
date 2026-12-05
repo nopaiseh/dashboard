@@ -12,9 +12,7 @@ export type AgentTokenStepUpAction =
   | "issue_agent_token"
   | "revoke_agent_token"
   | "create_agent"
-  | "add_dashboard_writer"
-  | "remove_dashboard_writer"
-  | "update_agent_token_scopes"
+  | "set_agent_dashboard_access"
   | "update_agent_bot_id"
   | "archive_agent"
   | "unarchive_agent"
@@ -25,11 +23,9 @@ export interface AgentTokenStepUpBinding {
   action: AgentTokenStepUpAction;
   agentId?: string;
   tokenId?: string;
-  /** Normalized category for add/remove_dashboard_writer. */
-  category?: string;
   /**
    * SHA-256 hex of sorted unique normalized categories joined by `\n`
-   * (empty list → hash of empty string). Bound for issue / update scopes.
+   * (empty list → hash of empty string). Bound for issue / dashboard access.
    */
   categoriesHash?: string;
   /**
@@ -62,7 +58,6 @@ export async function createAgentTokenStepUpBinding(
   };
   if (input.agentId) claims.agent_id = input.agentId;
   if (input.tokenId) claims.token_id = input.tokenId;
-  if (input.category) claims.category = input.category;
   if (input.categoriesHash) claims.categories_hash = input.categoriesHash;
   if (input.botId !== undefined) {
     claims.bot_id = input.botId ?? "";
@@ -104,7 +99,6 @@ export async function verifyAgentTokenStepUpBinding(
     }
     const agentId = (payload as { agent_id?: string }).agent_id;
     const tokenId = (payload as { token_id?: string }).token_id;
-    const category = (payload as { category?: string }).category;
     const categoriesHash = (payload as { categories_hash?: string })
       .categories_hash;
     const botId = (payload as { bot_id?: string }).bot_id;
@@ -112,9 +106,6 @@ export async function verifyAgentTokenStepUpBinding(
       return false;
     }
     if ((expected.tokenId ?? undefined) !== (tokenId ?? undefined)) {
-      return false;
-    }
-    if ((expected.category ?? undefined) !== (category ?? undefined)) {
       return false;
     }
     if (

@@ -7,8 +7,15 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeDashboardCategory } from "@/lib/dashboard/category";
-import { AGENT_ARCHIVED_MESSAGE } from "@/lib/pg-errors";
+import {
+  DASHBOARD_CATEGORIES,
+  normalizeDashboardCategory,
+} from "@/lib/dashboard/category";
+
+/** Categories that are never auto-backfilled as ordinary section owners. */
+const BACKFILL_SKIP_CATEGORIES: ReadonlySet<string> = new Set(
+  DASHBOARD_CATEGORIES,
+);
 
 export type DashboardWriterRow = {
   category: string;
@@ -119,95 +126,6 @@ export async function listDashboardWriters(
   }));
 }
 
-export async function addDashboardWriter(
-  supabase: SupabaseClient,
-  input: { category: string; agentId: string },
-): Promise<
-  | { ok: true; writer: DashboardWriterRow }
-  | { ok: false; status: number; error: string }
-> {
-  const category = normalizeDashboardCategory(input.category);
-  if (!category) {
-    return { ok: false, status: 400, error: "invalid body" };
-  }
-
-  const { data: agent, error: agentError } = await supabase
-    .from("agents")
-    .select("id, archived_at")
-    .eq("id", input.agentId)
-    .maybeSingle();
-  if (agentError) {
-    return { ok: false, status: 500, error: "failed to load agent" };
-  }
-  if (!agent) {
-    return { ok: false, status: 404, error: "agent not found" };
-  }
-  if (agent.archived_at != null) {
-    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
-  }
-
-  const { data, error } = await supabase
-    .from("dashboard_writers")
-    .upsert(
-      {
-        category,
-        agent_id: input.agentId,
-      },
-      { onConflict: "category,agent_id", ignoreDuplicates: true },
-    )
-    .select("category, agent_id, created_at")
-    .maybeSingle();
-
-  if (error) {
-    return { ok: false, status: 500, error: "failed to add writer" };
-  }
-
-  // ignoreDuplicates may return null; re-read the row.
-  if (!data) {
-    const { data: existing, error: loadError } = await supabase
-      .from("dashboard_writers")
-      .select("category, agent_id, created_at")
-      .eq("category", category)
-      .eq("agent_id", input.agentId)
-      .maybeSingle();
-    if (loadError || !existing) {
-      return { ok: false, status: 500, error: "failed to add writer" };
-    }
-    return { ok: true, writer: existing as DashboardWriterRow };
-  }
-
-  return { ok: true, writer: data as DashboardWriterRow };
-}
-
-export async function removeDashboardWriter(
-  supabase: SupabaseClient,
-  input: { category: string; agentId: string },
-): Promise<
-  | { ok: true; category: string; agentId: string }
-  | { ok: false; status: number; error: string }
-> {
-  const category = normalizeDashboardCategory(input.category);
-  if (!category) {
-    return { ok: false, status: 400, error: "invalid body" };
-  }
-
-  const { data, error } = await supabase
-    .from("dashboard_writers")
-    .delete()
-    .eq("category", category)
-    .eq("agent_id", input.agentId)
-    .select("category, agent_id")
-    .maybeSingle();
-
-  if (error) {
-    return { ok: false, status: 500, error: "failed to remove writer" };
-  }
-  if (!data) {
-    return { ok: false, status: 404, error: "writer not found" };
-  }
-  return { ok: true, category, agentId: input.agentId };
-}
-
 /**
  * Pure backfill helper (mirrors migration; no agent ids hardcoded).
  * - Ordinary categories: every section owner becomes a writer
@@ -234,12 +152,7 @@ export function backfillDashboardWriters(
   for (const [category, agents] of [...byCat.entries()].sort((a, b) =>
     a[0].localeCompare(b[0]),
   )) {
-    if (
-      category === "cpf" ||
-      category === "bank" ||
-      category === "travel" ||
-      category === "subscription"
-    ) {
+    if (BACKFILL_SKIP_CATEGORIES.has(category)) {
       continue;
     }
     for (const agent_id of [...agents].sort()) {

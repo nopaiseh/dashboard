@@ -1,16 +1,24 @@
-/** Category display labels; unknown categories fall back to raw slug. */
-const CATEGORY_LABELS: Record<string, string> = {
+import { type DashboardCategory } from "@/lib/dashboard/category";
+
+/** Chinese labels for DASHBOARD_CATEGORIES (keys must cover every entry). */
+const DASHBOARD_CATEGORY_LABELS: Record<DashboardCategory, string> = {
   cpf: "公积金",
   bank: "银行",
   travel: "旅行",
   subscription: "订阅",
+};
+
+/** Category display labels; unknown categories fall back to raw slug. */
+const CATEGORY_LABELS: Record<string, string> = {
+  ...DASHBOARD_CATEGORY_LABELS,
+  // Display-only; not in DASHBOARD_CATEGORIES / not assignable as writer.
   home: "家居",
 };
 
-export const PINNED_CATEGORY = "cpf";
-export const BANK_CATEGORY = "bank";
-export const TRAVEL_CATEGORY = "travel";
-export const SUBSCRIPTION_CATEGORY = "subscription";
+export const PINNED_CATEGORY: DashboardCategory = "cpf";
+export const BANK_CATEGORY: DashboardCategory = "bank";
+export const TRAVEL_CATEGORY: DashboardCategory = "travel";
+export const SUBSCRIPTION_CATEGORY: DashboardCategory = "subscription";
 
 export const PROJECTION_NOTE = "按现行利率计息，未计入利率调整";
 

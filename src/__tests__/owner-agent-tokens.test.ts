@@ -342,6 +342,10 @@ describe("owner agent token APIs", () => {
               select: (cols: string) => {
                 void cols;
                 return {
+                  // Prior active tokens before rotation: .eq().is()
+                  eq: () => ({
+                    is: async () => ({ data: [], error: null }),
+                  }),
                   is: () => ({
                     order: () =>
                       Promise.resolve({
@@ -384,6 +388,8 @@ describe("owner agent token APIs", () => {
                     data: [],
                     error: null,
                   }),
+                // Re-read scopes for newly issued token: .eq(token_id)
+                eq: async () => ({ data: [], error: null }),
               }),
             };
           }

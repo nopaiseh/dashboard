@@ -8,6 +8,10 @@ import {
 import { hashAgentToken } from "@/lib/crypto";
 import { canonicalizeDashboardCategories } from "@/lib/dashboard/categories-hash";
 import {
+  isKnownDashboardCategory,
+  normalizeDashboardCategory,
+} from "@/lib/dashboard/category";
+import {
   AGENT_ARCHIVED_MESSAGE,
   isPgArchived,
   isPgBadRequest,
@@ -30,7 +34,6 @@ export function auditOwnerAgentToken(event: {
     | "revoke"
     | "create_agent"
     | "patch_token"
-    | "update_token_scopes"
     | "patch_agent"
     | "patch_agent_bot_id"
     | "archive_agent"
@@ -40,6 +43,8 @@ export function auditOwnerAgentToken(event: {
   credential_id?: string;
   at?: string;
   categories?: string[];
+  /** Token ids revoked by rotation during issue (when known). */
+  revoked_token_ids?: string[];
 }): void {
   console.info(
     JSON.stringify({
@@ -50,6 +55,7 @@ export function auditOwnerAgentToken(event: {
       at: event.at ?? new Date().toISOString(),
       credential_id: event.credential_id ?? null,
       categories: event.categories ?? null,
+      revoked_token_ids: event.revoked_token_ids ?? null,
     }),
   );
 }
@@ -522,7 +528,10 @@ export async function issueAgentToken(
       tokenId: string;
       createdAt: string;
       agentSlug: string;
+      /** Actual scopes on the new token (inherited writers after rotation). */
       categories: string[];
+      /** Prior active token ids revoked by this issue (when revokePrevious). */
+      revokedTokenIds: string[];
     }
   | { ok: false; status: number; error: string }
 > {
@@ -541,9 +550,28 @@ export async function issueAgentToken(
     return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
   }
 
-  const categories = canonicalizeDashboardCategories(input.categories ?? []);
+  // Requested categories may be ignored by the DB after the rotation migration
+  // (new token inherits current writers). Always re-read actual scopes below.
+  const requestedCategories = canonicalizeDashboardCategories(
+    input.categories ?? [],
+  );
   const raw = generateAgentBearerToken();
   const tokenHash = hashAgentToken(raw);
+
+  let revokedTokenIds: string[] = [];
+  if (input.revokePrevious) {
+    const { data: prior, error: priorError } = await supabase
+      .from("agent_tokens")
+      .select("id")
+      .eq("agent_id", input.agentId)
+      .is("revoked_at", null);
+    if (priorError) {
+      return { ok: false, status: 500, error: "failed to load agent tokens" };
+    }
+    revokedTokenIds = (prior ?? [])
+      .map((row) => row.id as string)
+      .filter(Boolean);
+  }
 
   if (typeof supabase.rpc === "function") {
     const { data: rpcData, error: rpcError } = await supabase.rpc(
@@ -552,7 +580,7 @@ export async function issueAgentToken(
         p_agent_id: input.agentId,
         p_token_hash: tokenHash,
         p_revoke_previous: input.revokePrevious,
-        p_categories: categories,
+        p_categories: requestedCategories,
       },
     );
     if (rpcError) {
@@ -570,6 +598,11 @@ export async function issueAgentToken(
     }
     const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
     if (row && typeof row.id === "string" && typeof row.created_at === "string") {
+      const categories = await resolveIssuedTokenCategories(supabase, {
+        tokenId: row.id,
+        rpcRow: row,
+        fallback: requestedCategories,
+      });
       return {
         ok: true,
         token: raw,
@@ -578,12 +611,48 @@ export async function issueAgentToken(
         agentSlug:
           typeof row.agent_slug === "string" ? row.agent_slug : agent.slug,
         categories,
+        revokedTokenIds: revokedTokenIds.filter((id) => id !== row.id),
       };
     }
     return { ok: false, status: 500, error: "failed to issue token" };
   }
 
   return { ok: false, status: 500, error: "failed to issue token" };
+}
+
+/**
+ * Prefer categories from the issue RPC row when present; otherwise re-read
+ * agent_token_dashboards for the new token (rotation inherits writers).
+ */
+async function resolveIssuedTokenCategories(
+  supabase: SupabaseClient,
+  input: {
+    tokenId: string;
+    rpcRow: Record<string, unknown>;
+    fallback: string[];
+  },
+): Promise<string[]> {
+  const fromRpc = input.rpcRow.categories;
+  if (Array.isArray(fromRpc)) {
+    return canonicalizeDashboardCategories(
+      fromRpc.filter((v): v is string => typeof v === "string"),
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("agent_token_dashboards")
+    .select("category")
+    .eq("token_id", input.tokenId);
+  if (error) {
+    // Fail closed for audit accuracy: do not invent empty when load fails.
+    console.error("[owner-agent-tokens] failed to load issued token scopes", {
+      code: (error as { code?: string }).code ?? "unknown",
+    });
+    return input.fallback;
+  }
+  return canonicalizeDashboardCategories(
+    (data ?? []).map((row) => String(row.category ?? "")),
+  );
 }
 
 export async function revokeAgentToken(
@@ -732,20 +801,29 @@ export async function patchAgentTokenMeta(
   };
 }
 
-export async function replaceAgentTokenDashboards(
+export type SetAgentDashboardAccessResult = {
+  categories: string[];
+  tokenIds: string[];
+  added: string[];
+  removed: string[];
+  agentSlug: string;
+};
+
+/**
+ * Validate dashboard-access categories before consuming a passkey challenge.
+ * Known DASHBOARD_CATEGORIES always allowed; unknown only if already a writer
+ * (legacy keep/remove).
+ */
+export async function validateAgentDashboardAccessCategories(
   supabase: SupabaseClient,
-  input: {
-    agentId: string;
-    tokenId: string;
-    categories: readonly string[];
-  },
+  input: { agentId: string; categories: readonly string[] },
 ): Promise<
   | { ok: true; categories: string[]; agentSlug: string }
   | { ok: false; status: number; error: string }
 > {
   const { data: agent, error: agentError } = await supabase
     .from("agents")
-    .select("id, slug")
+    .select("id, slug, archived_at")
     .eq("id", input.agentId)
     .maybeSingle();
   if (agentError) {
@@ -754,49 +832,116 @@ export async function replaceAgentTokenDashboards(
   if (!agent) {
     return { ok: false, status: 404, error: "agent not found" };
   }
-
-  const { data: existing, error: loadError } = await supabase
-    .from("agent_tokens")
-    .select("id, agent_id, revoked_at")
-    .eq("id", input.tokenId)
-    .maybeSingle();
-  if (loadError) {
-    return { ok: false, status: 500, error: "failed to load token" };
-  }
-  if (!existing || existing.agent_id !== input.agentId) {
-    return { ok: false, status: 404, error: "token not found" };
-  }
-  if (existing.revoked_at) {
-    return { ok: false, status: 409, error: "token already revoked" };
+  if (agent.archived_at) {
+    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
   }
 
+  const { data: writerRows, error: writersError } = await supabase
+    .from("dashboard_writers")
+    .select("category")
+    .eq("agent_id", input.agentId);
+  if (writersError) {
+    return { ok: false, status: 500, error: "failed to load writers" };
+  }
+  const currentWriters = new Set(
+    (writerRows ?? []).map((row) =>
+      normalizeDashboardCategory(String(row.category ?? "")),
+    ),
+  );
+
+  for (const raw of input.categories) {
+    const cat = normalizeDashboardCategory(raw);
+    if (!cat) {
+      return { ok: false, status: 400, error: "unknown category" };
+    }
+    if (!isKnownDashboardCategory(cat) && !currentWriters.has(cat)) {
+      return { ok: false, status: 400, error: "unknown category" };
+    }
+  }
+
+  return {
+    ok: true,
+    categories: canonicalizeDashboardCategories(input.categories),
+    agentSlug: agent.slug,
+  };
+}
+
+/**
+ * Whole-replace agent dashboard writers + all non-revoked token scopes
+ * via set_agent_dashboard_access (single transaction on the DB side).
+ * Call validateAgentDashboardAccessCategories first (before passkey consume).
+ */
+export async function setAgentDashboardAccess(
+  supabase: SupabaseClient,
+  input: {
+    agentId: string;
+    categories: readonly string[];
+    credentialId: string;
+    /** Pre-validated agent slug from validateAgentDashboardAccessCategories. */
+    agentSlug: string;
+  },
+): Promise<
+  | { ok: true; result: SetAgentDashboardAccessResult }
+  | { ok: false; status: number; error: string }
+> {
   const categories = canonicalizeDashboardCategories(input.categories);
 
-  const { error: rpcError } = await supabase.rpc(
-    "replace_agent_token_dashboards",
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "set_agent_dashboard_access",
     {
       p_agent_id: input.agentId,
-      p_token_id: input.tokenId,
       p_categories: categories,
+      p_credential_id: input.credentialId,
     },
   );
 
   if (rpcError) {
     const code = (rpcError as { code?: string }).code;
     if (code === "XJ404") {
-      return { ok: false, status: 404, error: "token not found" };
+      return { ok: false, status: 404, error: "agent not found" };
     }
     if (code === PG_ARCHIVED) {
       return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
     }
-    if (code === "XJ409") {
-      return { ok: false, status: 409, error: "token already revoked" };
-    }
     if (code === "XJ400") {
-      return { ok: false, status: 400, error: "invalid categories" };
+      return { ok: false, status: 400, error: "unknown category" };
     }
-    return { ok: false, status: 500, error: "failed to update scopes" };
+    return { ok: false, status: 500, error: "failed to set dashboard access" };
   }
 
-  return { ok: true, categories, agentSlug: agent.slug };
+  const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
+    | {
+        categories?: unknown;
+        token_ids?: unknown;
+        added?: unknown;
+        removed?: unknown;
+      }
+    | null
+    | undefined;
+
+  const asStringArray = (value: unknown): string[] => {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => normalizeDashboardCategory(v))
+      .filter(Boolean);
+  };
+
+  const rpcCategories =
+    row && "categories" in row
+      ? canonicalizeDashboardCategories(asStringArray(row.categories))
+      : categories;
+
+  return {
+    ok: true,
+    result: {
+      categories: rpcCategories,
+      tokenIds: Array.isArray(row?.token_ids)
+        ? row.token_ids.filter((v): v is string => typeof v === "string")
+        : [],
+      added: canonicalizeDashboardCategories(asStringArray(row?.added)),
+      removed: canonicalizeDashboardCategories(asStringArray(row?.removed)),
+      agentSlug: input.agentSlug,
+    },
+  };
 }
