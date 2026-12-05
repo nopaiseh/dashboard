@@ -168,7 +168,8 @@ export async function POST(request: Request) {
       : undefined;
   const categoriesHash =
     parsed.data.action === "issue_agent_token" ||
-    parsed.data.action === "update_agent_token_scopes"
+    parsed.data.action === "update_agent_token_scopes" ||
+    parsed.data.action === "set_agent_dashboard_access"
       ? computeCategoriesHash(categories ?? [])
       : undefined;
 

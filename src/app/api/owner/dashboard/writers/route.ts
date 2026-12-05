@@ -61,6 +61,9 @@ export async function GET(request: Request) {
 /**
  * POST /api/owner/dashboard/writers
  * Add a writer for a category. Session + passkey step-up.
+ *
+ * @deprecated UI 已改用 PUT /api/owner/agents/:id/dashboard-access；
+ * 本接口暂保留以兼容旧客户端，后续删除。
  */
 export async function POST(request: Request) {
   await requireRequest();
@@ -146,6 +149,9 @@ export async function POST(request: Request) {
 /**
  * DELETE /api/owner/dashboard/writers
  * Remove a writer for a category. Session + passkey step-up.
+ *
+ * @deprecated UI 已改用 PUT /api/owner/agents/:id/dashboard-access；
+ * 本接口暂保留以兼容旧客户端，后续删除。
  */
 export async function DELETE(request: Request) {
   await requireRequest();

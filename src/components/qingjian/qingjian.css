@@ -1668,6 +1668,120 @@
   accent-color: var(--qj-accent);
 }
 
+.qj-dashboardAccess {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0 1.1rem;
+  padding: 1rem 1.05rem;
+  background: var(--qj-surface);
+  border: 1px solid var(--qj-line);
+  border-radius: var(--qj-radius);
+  box-shadow: var(--qj-shadow);
+}
+
+.qj-dashAccessGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 640px) {
+  .qj-dashAccessGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qj-dashAccessTile {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--qj-control-border);
+  border-radius: var(--qj-radius-sm);
+  background: var(--qj-surface);
+  color: var(--qj-ink);
+  font-size: 0.9375rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.qj-dashAccessTile:focus-within {
+  outline: 2px solid var(--qj-green);
+  outline-offset: 2px;
+}
+
+.qj-dashAccessTile input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.qj-dashAccessCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--qj-control-border);
+  border-radius: 3px;
+  background: var(--qj-surface);
+  color: var(--qj-green-deep);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.qj-dashAccessTileOn {
+  background: var(--qj-green-soft);
+  border-color: var(--qj-green);
+}
+
+.qj-dashAccessTileOn .qj-dashAccessCheck {
+  background: var(--qj-green);
+  border-color: var(--qj-green);
+  color: var(--qj-on-green);
+}
+
+.qj-dashAccessLabel {
+  font-weight: 500;
+}
+
+.qj-dashAccessLegacy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.qj-dashAccessLegacyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.qj-dashAccessLegacyItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--qj-control-border);
+  border-radius: var(--qj-radius-sm);
+  color: var(--qj-ink);
+  font-size: 0.875rem;
+}
+
 .qj-tokenMetaForm {
   width: min(100%, 22rem);
   gap: 0.85rem;

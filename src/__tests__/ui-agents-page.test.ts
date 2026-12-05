@@ -171,7 +171,9 @@ describe("AgentTokensPanel single-agent filter", () => {
     expect(html).not.toContain("乙专员");
     expect(html).not.toContain("新增专员");
     expect(html).not.toContain("姐妹");
-    expect(html).toContain("同时吊销旧令牌");
+    expect(html).not.toContain("同时吊销旧令牌");
+    expect(html).toContain("轮换令牌");
+    expect(html).toContain("签发新令牌会立即吊销当前令牌");
   });
 
   it("lists all agents when agentId is omitted", () => {
@@ -184,5 +186,71 @@ describe("AgentTokensPanel single-agent filter", () => {
     expect(html).toContain("乙专员");
     expect(html).toContain("aaaa");
     expect(html).toContain("bbbb");
+  });
+
+  it("renders all known dashboard categories as checkboxes", () => {
+    const html = renderToStaticMarkup(
+      createElement(AgentTokensPanel, {
+        initialAgents: SAMPLE_AGENTS,
+        agentId: "agent-a",
+        writerCategories: ["cpf"],
+      }),
+    );
+    expect(html).toContain("看板写入权限");
+    expect(html).toContain("公积金");
+    expect(html).toContain("银行");
+    expect(html).toContain("旅行");
+    expect(html).toContain("订阅");
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("保存看板权限");
+    expect(html).not.toContain("看板权限（可多选");
+  });
+
+  it("allows checking categories when agent has no token", () => {
+    const agents: AgentWithTokens[] = [
+      {
+        ...SAMPLE_AGENTS[0]!,
+        tokens: [],
+      },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(AgentTokensPanel, {
+        initialAgents: agents,
+        agentId: "agent-a",
+        writerCategories: [],
+      }),
+    );
+    expect(html).toContain(
+      "尚无有效令牌。现在勾选会先登记写入权；之后签发的新令牌自动继承，无需再选。",
+    );
+    expect(html).toContain("公积金");
+    expect(html).toContain("发令牌");
+    expect(html).not.toContain("轮换令牌");
+    expect(html).not.toContain("该专员尚无看板写入人分类");
+  });
+
+  it("keeps legacy writer categories visible for removal", () => {
+    const html = renderToStaticMarkup(
+      createElement(AgentTokensPanel, {
+        initialAgents: SAMPLE_AGENTS,
+        agentId: "agent-a",
+        writerCategories: ["cpf", "legacy-ops"],
+      }),
+    );
+    expect(html).toContain("旧分类");
+    expect(html).toContain("legacy-ops");
+    expect(html).toContain("移除");
+  });
+
+  it("issue form has no category checklist", () => {
+    const html = renderToStaticMarkup(
+      createElement(AgentTokensPanel, {
+        initialAgents: SAMPLE_AGENTS,
+        agentId: "agent-a",
+        writerCategories: ["bank", "cpf"],
+      }),
+    );
+    expect(html).toContain("新令牌自动继承当前看板写入权");
+    expect(html).not.toContain("看板权限（可多选；不选则全部拒绝）");
   });
 });

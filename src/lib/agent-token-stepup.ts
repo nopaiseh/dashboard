@@ -15,6 +15,7 @@ export type AgentTokenStepUpAction =
   | "add_dashboard_writer"
   | "remove_dashboard_writer"
   | "update_agent_token_scopes"
+  | "set_agent_dashboard_access"
   | "update_agent_bot_id"
   | "archive_agent"
   | "unarchive_agent"

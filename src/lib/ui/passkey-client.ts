@@ -230,10 +230,12 @@ export async function createAgentWithPasskey(input: {
   }
 }
 
+/**
+ * Issue (rotate) an agent token. New token inherits the agent's current
+ * writers; always revokes any previous active token on the server side.
+ */
 export async function issueAgentTokenWithPasskey(input: {
   agentId: string;
-  revokePrevious: boolean;
-  categories?: string[];
 }): Promise<{
   token: string;
   token_id: string;
@@ -242,7 +244,8 @@ export async function issueAgentTokenWithPasskey(input: {
   agent_slug: string;
   categories: string[];
 }> {
-  const categories = input.categories ?? [];
+  // Empty categories keep step-up hash stable; server inherits writers.
+  const categories: string[] = [];
   const step = await assertWithBoundStepUp({
     purpose: "step_up",
     action: "issue_agent_token",
@@ -256,7 +259,7 @@ export async function issueAgentTokenWithPasskey(input: {
       assertion: step.assertion,
       challenge_id: step.challenge_id,
       binding: step.binding,
-      revoke_previous: input.revokePrevious,
+      revoke_previous: true,
       categories,
     }),
   });
@@ -300,6 +303,7 @@ export async function revokeAgentTokenWithPasskey(input: {
   }
 }
 
+/** @deprecated UI uses setAgentDashboardAccessWithPasskey instead. */
 export async function updateAgentTokenScopesWithPasskey(input: {
   agentId: string;
   tokenId: string;
@@ -329,6 +333,46 @@ export async function updateAgentTokenScopesWithPasskey(input: {
     throw new PasskeyError(await readError(res), res.status);
   }
   return (await res.json()) as { categories: string[] };
+}
+
+/** Whole-replace agent writers + active token scopes (passkey step-up). */
+export async function setAgentDashboardAccessWithPasskey(input: {
+  agentId: string;
+  categories: string[];
+}): Promise<{
+  categories: string[];
+  token_ids: string[];
+  added: string[];
+  removed: string[];
+}> {
+  const step = await assertWithBoundStepUp({
+    purpose: "step_up",
+    action: "set_agent_dashboard_access",
+    agent_id: input.agentId,
+    categories: input.categories,
+  });
+  const res = await sessionFetch(
+    `/api/owner/agents/${input.agentId}/dashboard-access`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        assertion: step.assertion,
+        challenge_id: step.challenge_id,
+        binding: step.binding,
+        categories: input.categories,
+      }),
+    },
+  );
+  if (!res.ok) {
+    throw new PasskeyError(await readError(res), res.status);
+  }
+  return (await res.json()) as {
+    categories: string[];
+    token_ids: string[];
+    added: string[];
+    removed: string[];
+  };
 }
 
 export async function patchAgentTokenMeta(input: {

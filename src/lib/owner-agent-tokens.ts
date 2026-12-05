@@ -8,6 +8,10 @@ import {
 import { hashAgentToken } from "@/lib/crypto";
 import { canonicalizeDashboardCategories } from "@/lib/dashboard/categories-hash";
 import {
+  isKnownDashboardCategory,
+  normalizeDashboardCategory,
+} from "@/lib/dashboard/category";
+import {
   AGENT_ARCHIVED_MESSAGE,
   isPgArchived,
   isPgBadRequest,
@@ -799,4 +803,128 @@ export async function replaceAgentTokenDashboards(
   }
 
   return { ok: true, categories, agentSlug: agent.slug };
+}
+
+export type SetAgentDashboardAccessResult = {
+  categories: string[];
+  tokenIds: string[];
+  added: string[];
+  removed: string[];
+  agentSlug: string;
+};
+
+/**
+ * Whole-replace agent dashboard writers + all non-revoked token scopes
+ * via set_agent_dashboard_access (single transaction on the DB side).
+ * Categories must be known or already assigned (legacy keep/remove).
+ */
+export async function setAgentDashboardAccess(
+  supabase: SupabaseClient,
+  input: {
+    agentId: string;
+    categories: readonly string[];
+    credentialId: string;
+  },
+): Promise<
+  | { ok: true; result: SetAgentDashboardAccessResult }
+  | { ok: false; status: number; error: string }
+> {
+  const { data: agent, error: agentError } = await supabase
+    .from("agents")
+    .select("id, slug, archived_at")
+    .eq("id", input.agentId)
+    .maybeSingle();
+  if (agentError) {
+    return { ok: false, status: 500, error: "failed to load agent" };
+  }
+  if (!agent) {
+    return { ok: false, status: 404, error: "agent not found" };
+  }
+  if (agent.archived_at) {
+    return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
+  }
+
+  const { data: writerRows, error: writersError } = await supabase
+    .from("dashboard_writers")
+    .select("category")
+    .eq("agent_id", input.agentId);
+  if (writersError) {
+    return { ok: false, status: 500, error: "failed to load writers" };
+  }
+  const currentWriters = new Set(
+    (writerRows ?? []).map((row) =>
+      normalizeDashboardCategory(String(row.category ?? "")),
+    ),
+  );
+
+  for (const raw of input.categories) {
+    const cat = normalizeDashboardCategory(raw);
+    if (!cat) {
+      return { ok: false, status: 400, error: "unknown category" };
+    }
+    if (!isKnownDashboardCategory(cat) && !currentWriters.has(cat)) {
+      return { ok: false, status: 400, error: "unknown category" };
+    }
+  }
+
+  const categories = canonicalizeDashboardCategories(input.categories);
+
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "set_agent_dashboard_access",
+    {
+      p_agent_id: input.agentId,
+      p_categories: categories,
+      p_credential_id: input.credentialId,
+    },
+  );
+
+  if (rpcError) {
+    const code = (rpcError as { code?: string }).code;
+    if (code === "XJ404") {
+      return { ok: false, status: 404, error: "agent not found" };
+    }
+    if (code === PG_ARCHIVED) {
+      return { ok: false, status: 409, error: AGENT_ARCHIVED_MESSAGE };
+    }
+    if (code === "XJ400") {
+      return { ok: false, status: 400, error: "unknown category" };
+    }
+    return { ok: false, status: 500, error: "failed to set dashboard access" };
+  }
+
+  const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
+    | {
+        categories?: unknown;
+        token_ids?: unknown;
+        added?: unknown;
+        removed?: unknown;
+      }
+    | null
+    | undefined;
+
+  const asStringArray = (value: unknown): string[] => {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => normalizeDashboardCategory(v))
+      .filter(Boolean);
+  };
+
+  const rpcCategories =
+    row && "categories" in row
+      ? canonicalizeDashboardCategories(asStringArray(row.categories))
+      : categories;
+
+  return {
+    ok: true,
+    result: {
+      categories: rpcCategories,
+      tokenIds: Array.isArray(row?.token_ids)
+        ? row.token_ids.filter((v): v is string => typeof v === "string")
+        : [],
+      added: canonicalizeDashboardCategories(asStringArray(row?.added)),
+      removed: canonicalizeDashboardCategories(asStringArray(row?.removed)),
+      agentSlug: agent.slug,
+    },
+  };
 }

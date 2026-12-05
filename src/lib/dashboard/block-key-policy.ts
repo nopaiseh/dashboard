@@ -9,7 +9,11 @@
 
 import { BANK_BLOCK_KEYS, isBankBlockKey } from "@/lib/bank-block-keys";
 import { CPF_BLOCK_KEYS } from "@/lib/cpf-block-keys";
-import { normalizeDashboardCategory } from "@/lib/dashboard/category";
+import {
+  type DashboardCategory,
+  isKnownDashboardCategory,
+  normalizeDashboardCategory,
+} from "@/lib/dashboard/category";
 import {
   isSubscriptionBlockKey,
   SUBSCRIPTION_BLOCK_KEYS,
@@ -19,21 +23,13 @@ import {
   TRAVEL_BLOCK_KEYS,
 } from "@/lib/travel-block-keys";
 
-export type BlockKeyPolicyCategory =
-  | "bank"
-  | "cpf"
-  | "travel"
-  | "subscription"
-  | "other";
+export type BlockKeyPolicyCategory = DashboardCategory | "other";
 
 export function blockKeyPolicyCategory(
   category: string,
 ): BlockKeyPolicyCategory {
   const n = normalizeDashboardCategory(category);
-  if (n === "bank") return "bank";
-  if (n === "cpf") return "cpf";
-  if (n === "travel") return "travel";
-  if (n === "subscription") return "subscription";
+  if (isKnownDashboardCategory(n)) return n;
   return "other";
 }
 

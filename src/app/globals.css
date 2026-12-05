@@ -12,6 +12,8 @@
   /* 与 muted 同级；保留别名以免旧引用断裂 */
   --qj-ink-soft: var(--qj-ink-muted);
   --qj-line: #c5cdc8;
+  /* Form control borders (checkboxes / tiles); slightly stronger than --qj-line */
+  --qj-control-border: #7a857f;
   --qj-green: #2d5a47;
   --qj-green-deep: #1b4332;
   --qj-green-soft: #e8f0ec;
@@ -72,6 +74,7 @@
     --qj-ink-muted: #aeb8b2;
     --qj-ink-soft: var(--qj-ink-muted);
     --qj-line: #3a4540;
+    --qj-control-border: #7f8c85;
     --qj-green: #4a8f6e;
     --qj-green-deep: #b7dcc8;
     --qj-green-soft: #24352c;

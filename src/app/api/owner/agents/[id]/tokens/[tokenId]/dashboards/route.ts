@@ -23,6 +23,9 @@ const OWNER_TOKEN_RATE_WINDOW_MS = 60_000;
  * PUT /api/owner/agents/:id/tokens/:tokenId/dashboards
  * 整体替换看板白名单；须通行密钥 step-up（action=update_agent_token_scopes），
  * binding 绑定 categories_hash + token_id + action。
+ *
+ * @deprecated UI 已改用 PUT /api/owner/agents/:id/dashboard-access（专员级整组替换）；
+ * 本接口暂保留以兼容旧客户端，后续删除。
  */
 export async function PUT(request: Request, context: RouteContext) {
   await requireRequest();

@@ -209,6 +209,14 @@ export const stepUpOptionsSchema = z.union([
   z
     .object({
       purpose: z.literal("step_up"),
+      action: z.literal("set_agent_dashboard_access"),
+      agent_id: z.string().uuid(),
+      categories: dashboardCategoriesInputSchema,
+    })
+    .strict(),
+  z
+    .object({
+      purpose: z.literal("step_up"),
       action: z.literal("update_agent_bot_id"),
       agent_id: z.string().uuid(),
       /** Target bot_id (null/empty → clear). Bound into step-up JWT. */
@@ -394,6 +402,19 @@ export const patchAgentTokenSchema = z
 
 /** Replace per-token dashboard whitelist (passkey step-up). */
 export const updateAgentTokenScopesSchema = z
+  .object({
+    assertion: webauthnCredentialPayloadSchema,
+    challenge_id: z.string().uuid(),
+    binding: z.string().min(1).max(4096),
+    categories: dashboardCategoriesInputSchema,
+  })
+  .strict();
+
+/**
+ * Replace an agent's dashboard write access (writers + all active token
+ * scopes) via set_agent_dashboard_access RPC. Passkey step-up required.
+ */
+export const setAgentDashboardAccessSchema = z
   .object({
     assertion: webauthnCredentialPayloadSchema,
     challenge_id: z.string().uuid(),

@@ -7,8 +7,16 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeDashboardCategory } from "@/lib/dashboard/category";
+import {
+  DASHBOARD_CATEGORIES,
+  normalizeDashboardCategory,
+} from "@/lib/dashboard/category";
 import { AGENT_ARCHIVED_MESSAGE } from "@/lib/pg-errors";
+
+/** Categories that are never auto-backfilled as ordinary section owners. */
+const BACKFILL_SKIP_CATEGORIES: ReadonlySet<string> = new Set(
+  DASHBOARD_CATEGORIES,
+);
 
 export type DashboardWriterRow = {
   category: string;
@@ -234,12 +242,7 @@ export function backfillDashboardWriters(
   for (const [category, agents] of [...byCat.entries()].sort((a, b) =>
     a[0].localeCompare(b[0]),
   )) {
-    if (
-      category === "cpf" ||
-      category === "bank" ||
-      category === "travel" ||
-      category === "subscription"
-    ) {
+    if (BACKFILL_SKIP_CATEGORIES.has(category)) {
       continue;
     }
     for (const agent_id of [...agents].sort()) {
