@@ -1330,7 +1330,7 @@
 .qj-timeline li::before {
   content: "";
   position: absolute;
-  left: -1.15rem;
+  left: calc(-1 * var(--qj-sp-3) - 5px);
   top: 0.4rem;
   width: 0.5rem;
   height: 0.5rem;
@@ -2077,7 +2077,8 @@
   background: linear-gradient(180deg, var(--qj-surface) 0%, var(--qj-green-soft) 160%);
 }
 .k-acc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--qj-sp-3); }
-@media (max-width: 639px) {
+/* 例外：金额卡 720 起才切 4 列，避免 640–719 折行 */
+@media (max-width: 719px) {
   .k-acc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k-acc .num b { font-size: 1.3rem; }
 }
@@ -2088,7 +2089,12 @@
 .k-sw-oa { background: var(--oa); }
 .k-sw-sa { background: var(--sa); }
 .k-sw-ma { background: var(--ma); }
-.k-chg { font-size: 0.8125rem; color: var(--qj-ink); font-variant-numeric: tabular-nums; }
+.k-chg {
+  font-size: 0.8125rem;
+  color: var(--qj-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .k-chg b { font-size: 0.8125rem !important; font-weight: 600; color: var(--qj-green-deep); }
 .k-yr { font-size: 0.75rem; color: var(--qj-ink-muted); font-variant-numeric: tabular-nums; }
 
@@ -2775,9 +2781,8 @@ details.k-det > summary h2 { margin: 0; }
 @media (max-width: 899px) {
   .k-bankGr { grid-template-columns: 1fr; gap: var(--qj-sp-2); }
 }
-@media (max-width: 639px) {
-  .k-bankStats { grid-template-columns: 1fr 1fr; }
-  .k-bankStat:first-child { grid-column: 1 / -1; }
+/* 例外：银行明细三列从 720px 起生效 */
+@media (max-width: 719px) {
   .k-bankDr {
     grid-template-columns: 1fr auto;
     padding: var(--qj-sp-3) var(--qj-sp-4) var(--qj-sp-3);
@@ -2786,6 +2791,10 @@ details.k-det > summary h2 { margin: 0; }
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
+}
+@media (max-width: 639px) {
+  .k-bankStats { grid-template-columns: 1fr 1fr; }
+  .k-bankStat:first-child { grid-column: 1 / -1; }
   .k-bankIp { grid-column: 1 / -1; }
   .k-bankGrid2 { grid-template-columns: 1fr; }
   .k-bankTrendGrid { grid-template-columns: 1fr; }
@@ -3885,7 +3894,7 @@ details.k-det > summary h2 { margin: 0; }
 }
 .k-subBars .qj-bar { margin-top: 0; height: 8px; }
 
-.k-subTblWrap { overflow: visible; }
+.k-subTblWrap { overflow-x: auto; }
 .k-subTbl .k-subAuto {
   display: block;
   font-weight: 400;
