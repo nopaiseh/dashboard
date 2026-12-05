@@ -29,57 +29,67 @@ export function encryptCalendarNotes(id: string, notes: string): string {
   });
 }
 
+function decryptCode(err: unknown): string {
+  return err instanceof FieldEncryptionError
+    ? err.code
+    : "field_decrypt_failed";
+}
+
 export function decryptCalendarEvent(
   row: CalendarEventRow,
 ): CalendarEventPublic {
+  let title: string;
+  let titleFailed = false;
   try {
-    const title = decryptField(row.title, {
+    title = decryptField(row.title, {
       itemId: row.id,
       column: "title",
       entity: ENTITY,
     });
-    const notes =
-      row.notes === ""
-        ? ""
-        : decryptField(row.notes, {
-            itemId: row.id,
-            column: "notes",
-            entity: ENTITY,
-          });
-    return {
-      id: row.id,
-      title,
-      notes,
-      starts_at: row.starts_at,
-      ends_at: row.ends_at,
-      all_day: row.all_day,
-      agent_id: row.agent_id,
-      actor_type: row.actor_type,
-      category: row.category,
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-    };
   } catch (err) {
     if (err instanceof FieldEncryptionConfigError) throw err;
     reportFieldDecryptFailure({
       itemId: row.id,
       column: "title",
-      code:
-        err instanceof FieldEncryptionError ? err.code : "field_decrypt_failed",
+      code: decryptCode(err),
     });
-    return {
-      id: row.id,
-      title: PLACEHOLDER_TITLE,
-      notes: "",
-      starts_at: row.starts_at,
-      ends_at: row.ends_at,
-      all_day: row.all_day,
-      agent_id: row.agent_id,
-      actor_type: row.actor_type,
-      category: row.category,
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-      decrypt_failed: true,
-    };
+    title = PLACEHOLDER_TITLE;
+    titleFailed = true;
   }
+
+  let notes = "";
+  let notesFailed = false;
+  if (row.notes !== "") {
+    try {
+      notes = decryptField(row.notes, {
+        itemId: row.id,
+        column: "notes",
+        entity: ENTITY,
+      });
+    } catch (err) {
+      if (err instanceof FieldEncryptionConfigError) throw err;
+      reportFieldDecryptFailure({
+        itemId: row.id,
+        column: "notes",
+        code: decryptCode(err),
+      });
+      notes = "";
+      notesFailed = true;
+    }
+  }
+
+  return {
+    id: row.id,
+    title,
+    notes,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    all_day: row.all_day,
+    agent_id: row.agent_id,
+    actor_type: row.actor_type,
+    category: row.category,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    decrypt_failed: titleFailed || notesFailed ? true : undefined,
+  };
 }

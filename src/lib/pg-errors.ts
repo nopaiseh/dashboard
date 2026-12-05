@@ -10,6 +10,8 @@ export const PG_ARCHIVED = "XJ410";
 export const PG_BAD_REQUEST = "XJ400";
 /** 自定义 SQLSTATE：字段校验（name/area 超长等） */
 export const PG_VALIDATION = "XJ422";
+/** Postgres CHECK constraint violation */
+export const PG_CHECK_VIOLATION = "23514";
 
 /** API / UI 文案：已归档专员（勿与「令牌已吊销」混用） */
 export const AGENT_ARCHIVED_MESSAGE = "专员已归档";
@@ -47,6 +49,12 @@ export function isPgBadRequest(error: RpcLikeError | null | undefined): boolean 
 
 export function isPgValidation(error: RpcLikeError | null | undefined): boolean {
   return error?.code === PG_VALIDATION;
+}
+
+export function isPgCheckViolation(
+  error: RpcLikeError | null | undefined,
+): boolean {
+  return error?.code === PG_CHECK_VIOLATION;
 }
 
 /** Map update_agent XJ422 messages into the same flatten shape as Zod 400s. */

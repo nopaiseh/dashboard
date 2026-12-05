@@ -4,6 +4,7 @@ import {
   encryptCalendarTitle,
 } from "@/lib/calendar/crypto";
 import type { CalendarEventRow } from "@/lib/calendar/types";
+import { calendarWriteErrorResponse } from "@/lib/calendar/write-errors";
 import { requireSession } from "@/lib/auth-guard";
 import { containsSingaporeNricOrFin } from "@/lib/dashboard/nric-guard";
 import { clientIp, jsonError, jsonOkNoStore } from "@/lib/http";
@@ -18,15 +19,6 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const OWNER_CAL_RATE = 60;
 const OWNER_CAL_WINDOW_MS = 60_000;
-
-function normalizeCategory(
-  raw: string | null | undefined,
-): string | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw == null) return null;
-  const v = raw.trim().toLowerCase();
-  return v.length === 0 ? null : v.slice(0, 64);
-}
 
 async function guard(request: Request) {
   const origin = assertSameOrigin(request);
@@ -102,7 +94,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     patch.all_day = parsed.data.all_day;
   }
   if (parsed.data.category !== undefined) {
-    patch.category = normalizeCategory(parsed.data.category);
+    patch.category = parsed.data.category;
   }
 
   const supabase = getServiceClient();
@@ -115,10 +107,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
-    console.error("owner patch calendar event failed", {
-      code: (error as { code?: string } | null)?.code ?? "unknown",
-    });
-    return jsonError(500, "failed to update event");
+    return calendarWriteErrorResponse(error, "failed to update event");
   }
   if (!data) {
     return jsonError(404, "event not found");
@@ -150,10 +139,7 @@ export async function DELETE(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
-    console.error("owner delete calendar event failed", {
-      code: (error as { code?: string } | null)?.code ?? "unknown",
-    });
-    return jsonError(500, "failed to delete event");
+    return calendarWriteErrorResponse(error, "failed to delete event");
   }
   if (!data) {
     return jsonError(404, "event not found");

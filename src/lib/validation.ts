@@ -694,9 +694,22 @@ export const patchDashboardBlockSchema = z
   });
 
 const NOTES_MAX = BODY_MAX;
-const CALENDAR_CATEGORY_MAX = 64;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const CALENDAR_SPAN_MAX_DAYS = 366;
+/** Matches DB CHECK calendar_events_category_format. */
+export const CALENDAR_CATEGORY_RE = /^[a-z0-9_-]{1,64}$/;
+
+/**
+ * Normalize + validate category for calendar_events.
+ * null / omitted / blank → null; otherwise must match ^[a-z0-9_-]{1,64}$.
+ */
+export const calendarCategorySchema = z.preprocess((raw) => {
+  if (raw === undefined) return undefined;
+  if (raw === null) return null;
+  if (typeof raw !== "string") return raw;
+  const trimmed = raw.trim().toLowerCase();
+  return trimmed === "" ? null : trimmed;
+}, z.union([z.null(), z.string().regex(CALENDAR_CATEGORY_RE)]).optional());
 
 function refineCalendarSpan(
   val: {
@@ -747,11 +760,7 @@ export const createCalendarEventSchema = z
     starts_at: z.string().datetime({ offset: true }),
     ends_at: z.string().datetime({ offset: true }).nullable().optional(),
     all_day: z.boolean().optional(),
-    category: z
-      .string()
-      .max(CALENDAR_CATEGORY_MAX)
-      .nullable()
-      .optional(),
+    category: calendarCategorySchema,
   })
   .strict()
   .superRefine(refineCalendarSpan);
@@ -763,11 +772,7 @@ export const patchCalendarEventSchema = z
     starts_at: z.string().datetime({ offset: true }).optional(),
     ends_at: z.string().datetime({ offset: true }).nullable().optional(),
     all_day: z.boolean().optional(),
-    category: z
-      .string()
-      .max(CALENDAR_CATEGORY_MAX)
-      .nullable()
-      .optional(),
+    category: calendarCategorySchema,
   })
   .strict()
   .superRefine((val, ctx) => {

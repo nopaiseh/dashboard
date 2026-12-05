@@ -4,6 +4,7 @@ import {
   encryptCalendarTitle,
 } from "@/lib/calendar/crypto";
 import type { CalendarEventRow } from "@/lib/calendar/types";
+import { calendarWriteErrorResponse } from "@/lib/calendar/write-errors";
 import { requireSession } from "@/lib/auth-guard";
 import { containsSingaporeNricOrFin } from "@/lib/dashboard/nric-guard";
 import { clientIp, jsonError, jsonOkNoStore } from "@/lib/http";
@@ -16,14 +17,6 @@ import { randomUUID } from "node:crypto";
 
 const OWNER_CAL_RATE = 60;
 const OWNER_CAL_WINDOW_MS = 60_000;
-
-function normalizeCategory(
-  raw: string | null | undefined,
-): string | null {
-  if (raw == null) return null;
-  const v = raw.trim().toLowerCase();
-  return v.length === 0 ? null : v.slice(0, 64);
-}
 
 /** POST /api/owner/calendar/events — session only, no passkey step-up. */
 export async function POST(request: Request) {
@@ -69,7 +62,8 @@ export async function POST(request: Request) {
   const id = randomUUID();
   const title = encryptCalendarTitle(id, parsed.data.title);
   const notes = encryptCalendarNotes(id, parsed.data.notes ?? "");
-  const category = normalizeCategory(parsed.data.category);
+  const category =
+    parsed.data.category === undefined ? null : parsed.data.category;
   const supabase = getServiceClient();
 
   const { data, error } = await supabase
@@ -88,10 +82,10 @@ export async function POST(request: Request) {
     .select("*")
     .maybeSingle();
 
-  if (error || !data) {
-    console.error("owner create calendar event failed", {
-      code: (error as { code?: string } | null)?.code ?? "unknown",
-    });
+  if (error) {
+    return calendarWriteErrorResponse(error, "failed to create event");
+  }
+  if (!data) {
     return jsonError(500, "failed to create event");
   }
 

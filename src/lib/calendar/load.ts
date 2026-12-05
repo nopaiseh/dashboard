@@ -18,23 +18,34 @@ async function ensureSession(): Promise<void> {
   }
 }
 
-function overlapsRange(
+/**
+ * Pure overlap predicate for [rangeStart, rangeEnd):
+ * starts_at < rangeEnd AND (ends_at > rangeStart OR (ends_at IS NULL AND starts_at >= rangeStart))
+ */
+export function eventOverlapsRange(
   row: Pick<CalendarEventRow, "starts_at" | "ends_at">,
   rangeStartIso: string,
   rangeEndIso: string,
 ): boolean {
-  const start = row.starts_at;
-  if (start >= rangeEndIso) return false;
+  if (!(row.starts_at < rangeEndIso)) return false;
   if (row.ends_at == null) {
-    return start >= rangeStartIso;
+    return row.starts_at >= rangeStartIso;
   }
   return row.ends_at > rangeStartIso;
 }
 
 /**
+ * PostgREST `or` filter for the ends_at / null-starts half of overlap
+ * (pair with `.lt("starts_at", rangeEndIso)`).
+ */
+export function calendarOverlapOrFilter(rangeStartIso: string): string {
+  return `ends_at.gt."${rangeStartIso}",and(ends_at.is.null,starts_at.gte."${rangeStartIso}")`;
+}
+
+/**
  * Load alive calendar events overlapping [rangeStart, rangeEnd).
- * Cap ~300. Decrypts title/notes for the owner session.
- * Lookback 366d before rangeStart so long spans that started earlier are included.
+ * Overlap is evaluated in the DB query (not post-filtered), ordered by
+ * starts_at, capped at ~300.
  */
 export async function loadCalendarEventsInRange(
   rangeStartIso: string,
@@ -45,16 +56,12 @@ export async function loadCalendarEventsInRange(
   const supabase = getServiceClient();
   const capped = Math.min(Math.max(1, limit), CALENDAR_READ_CAP);
 
-  const lookback = new Date(
-    new Date(rangeStartIso).getTime() - 366 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
   const { data, error } = await supabase
     .from("calendar_events")
     .select(CALENDAR_EVENT_COLUMNS)
     .is("deleted_at", null)
-    .gte("starts_at", lookback)
     .lt("starts_at", rangeEndIso)
+    .or(calendarOverlapOrFilter(rangeStartIso))
     .order("starts_at", { ascending: true })
     .limit(capped);
 
@@ -65,9 +72,7 @@ export async function loadCalendarEventsInRange(
     });
   }
 
-  const rows = ((data ?? []) as CalendarEventRow[]).filter((row) =>
-    overlapsRange(row, rangeStartIso, rangeEndIso),
-  );
+  const rows = (data ?? []) as CalendarEventRow[];
   const events = rows.map(decryptCalendarEvent);
 
   const agentIds = [

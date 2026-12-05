@@ -41,9 +41,11 @@ function eventChipProps(ev: CalendarEventPublic): {
 export function HomeCalendar({
   events,
   now = new Date(),
+  loadError = false,
 }: {
   events: CalendarEventPublic[];
   now?: Date;
+  loadError?: boolean;
 }) {
   const week = weekRangeContaining(now);
   const todayYmd = formatYmd(now);
@@ -70,8 +72,13 @@ export function HomeCalendar({
         </Link>
       </header>
 
-      <ol className={"qj-homeCalStrip"} aria-label="本周日期">
-        {week.days.map((ymd, i) => {
+      {loadError ? (
+        <p className={"qj-homeCalEmpty"} role="alert">
+          日程暂时无法加载，看板仍可使用。
+        </p>
+      ) : null}
+
+      <ol className={"qj-homeCalStrip"} aria-label="本周日期">        {week.days.map((ymd, i) => {
           const isToday = ymd === todayYmd;
           const count = events.filter((e) =>
             eventTouchesLocalDay(e.starts_at, e.ends_at, e.all_day, ymd),
@@ -106,7 +113,11 @@ export function HomeCalendar({
 
       <div className={"qj-homeCalAgenda"}>
         <h3 className={"qj-homeCalAgendaTitle"}>今日</h3>
-        {todayEvents.length === 0 ? (
+        {loadError ? (
+          <p className={"qj-homeCalEmpty"} role="status">
+            —
+          </p>
+        ) : todayEvents.length === 0 ? (
           <p className={"qj-homeCalEmpty"} role="status">
             今天没有日程
           </p>

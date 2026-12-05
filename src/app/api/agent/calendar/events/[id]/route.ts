@@ -5,6 +5,7 @@ import {
   encryptCalendarTitle,
 } from "@/lib/calendar/crypto";
 import type { CalendarEventRow } from "@/lib/calendar/types";
+import { calendarWriteErrorResponse } from "@/lib/calendar/write-errors";
 import { containsSingaporeNricOrFin } from "@/lib/dashboard/nric-guard";
 import { jsonError, jsonOkNoStore } from "@/lib/http";
 import { isValidUuid } from "@/lib/read/ids";
@@ -13,15 +14,6 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { patchCalendarEventSchema } from "@/lib/validation";
 
 type RouteContext = { params: Promise<{ id: string }> };
-
-function normalizeCategory(
-  raw: string | null | undefined,
-): string | null | undefined {
-  if (raw === undefined) return undefined;
-  if (raw == null) return null;
-  const v = raw.trim().toLowerCase();
-  return v.length === 0 ? null : v.slice(0, 64);
-}
 
 export async function PATCH(request: Request, context: RouteContext) {
   await requireRequest();
@@ -76,10 +68,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     patch.all_day = parsed.data.all_day;
   }
   if (parsed.data.category !== undefined) {
-    patch.category = normalizeCategory(parsed.data.category);
+    patch.category = parsed.data.category;
   }
 
-  // Conditional update: only own, alive events.
   const { data, error } = await supabase
     .from("calendar_events")
     .update(patch)
@@ -90,10 +81,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
-    console.error("patch calendar event failed", {
-      code: (error as { code?: string } | null)?.code ?? "unknown",
-    });
-    return jsonError(500, "failed to update event");
+    return calendarWriteErrorResponse(error, "failed to update event");
   }
   if (!data) {
     return jsonError(404, "event not found");
@@ -133,10 +121,7 @@ export async function DELETE(request: Request, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
-    console.error("delete calendar event failed", {
-      code: (error as { code?: string } | null)?.code ?? "unknown",
-    });
-    return jsonError(500, "failed to delete event");
+    return calendarWriteErrorResponse(error, "failed to delete event");
   }
   if (!data) {
     return jsonError(404, "event not found");

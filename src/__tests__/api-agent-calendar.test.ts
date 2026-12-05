@@ -108,7 +108,7 @@ describe("agent calendar events API", () => {
     expect(res.status).toBe(400);
   });
 
-  it("PATCH/DELETE scope to own alive events", async () => {
+  it("PATCH/DELETE scope to own alive events (other agent → 404)", async () => {
     const update = vi.fn().mockReturnValue({
       eq: () => ({
         eq: () => ({
@@ -159,5 +159,86 @@ describe("agent calendar events API", () => {
     );
     expect(delRes.status).toBe(404);
     expect(update).toHaveBeenCalled();
+  });
+
+  it("POST maps archived-agent XJ410 to 409", async () => {
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: () => ({
+          insert: () => ({
+            select: () => ({
+              maybeSingle: async () => ({
+                data: null,
+                error: { code: "XJ410", message: "agent archived" },
+              }),
+            }),
+          }),
+        }),
+      }),
+    }));
+    vi.doMock("@/lib/agent-service", () => ({
+      resolveAgentFromRequest: async () => mockAuthOk(),
+    }));
+    const { POST } = await import("@/app/api/agent/calendar/events/route");
+    const res = await POST(
+      new Request("https://nopaiseh.com/api/agent/calendar/events", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer xjg_at_test",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: "归档后写入",
+          starts_at: "2026-12-10T10:00:00.000Z",
+        }),
+      }),
+    );
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("归档");
+  });
+
+  it("PATCH maps CHECK 23514 to 400", async () => {
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: () => ({
+          update: () => ({
+            eq: () => ({
+              eq: () => ({
+                is: () => ({
+                  select: () => ({
+                    maybeSingle: async () => ({
+                      data: null,
+                      error: { code: "23514", message: "check" },
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    }));
+    vi.doMock("@/lib/agent-service", () => ({
+      resolveAgentFromRequest: async () => mockAuthOk(),
+    }));
+    const { PATCH } = await import(
+      "@/app/api/agent/calendar/events/[id]/route"
+    );
+    const res = await PATCH(
+      new Request(
+        `https://nopaiseh.com/api/agent/calendar/events/${EVENT_ID}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer xjg_at_test",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ starts_at: "2027-01-01T00:00:00.000Z" }),
+        },
+      ),
+      { params: Promise.resolve({ id: EVENT_ID }) },
+    );
+    expect(res.status).toBe(400);
   });
 });
