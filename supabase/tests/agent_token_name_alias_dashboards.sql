@@ -2,6 +2,11 @@
 -- Runs in a transaction and ROLLBACKs; never touches production data.
 BEGIN;
 
+-- This suite inserts multiple active tokens for the same agent (alias /
+-- trigger fixtures). Drop the one-active partial unique index inside this
+-- txn; ROLLBACK restores it.
+DROP INDEX IF EXISTS public.agent_tokens_one_active_per_agent_uidx;
+
 -- Isolate fixtures from other smoke data
 DELETE FROM public.agent_token_dashboards;
 DELETE FROM public.agent_tokens;

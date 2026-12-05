@@ -105,12 +105,14 @@ BEGIN
 END;
 $$;
 
--- Issue with only 1 of 3 writers selected → whitelist exactly 1 row
+-- Issue ignores p_categories and inherits all writers; rotate keeps one active.
+-- replace_agent_token_dashboards still does exact whitelist replace.
 DO $$
 DECLARE
   v_id uuid;
   v_count int;
-  v_cat text;
+  v_cats text[];
+  v_active int;
 BEGIN
   SELECT id INTO v_id
   FROM public.issue_agent_token_with_dashboards(
@@ -124,12 +126,14 @@ BEGIN
     RAISE EXCEPTION 'issue_agent_token_with_dashboards returned no id';
   END IF;
 
-  SELECT count(*), min(category) INTO v_count, v_cat
+  SELECT COALESCE(array_agg(category ORDER BY category), ARRAY[]::text[])
+  INTO v_cats
   FROM public.agent_token_dashboards
   WHERE token_id = v_id;
 
-  IF v_count <> 1 OR v_cat <> 'bank' THEN
-    RAISE EXCEPTION 'expected exactly bank whitelist, got count=% cat=%', v_count, v_cat;
+  -- Agent A writers = cpf, bank, travel (p_categories ignored)
+  IF v_cats IS DISTINCT FROM ARRAY['bank', 'cpf', 'travel']::text[] THEN
+    RAISE EXCEPTION 'issue should inherit all writers, got %', v_cats;
   END IF;
 
   -- Whole replace with empty → deny all
@@ -174,15 +178,29 @@ BEGIN
     WHEN SQLSTATE 'XJ400' THEN
       NULL; -- ok
   END;
+
+  SELECT count(*) INTO v_active
+  FROM public.agent_tokens
+  WHERE agent_id = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'
+    AND revoked_at IS NULL;
+  IF v_active <> 1 THEN
+    RAISE EXCEPTION 'expected 1 active token after first issue, got %', v_active;
+  END IF;
 END;
 $$;
 
--- Category normalization: trim + lower + dedupe
+-- p_categories ignored: even normalized subset still inherits full writers
 DO $$
 DECLARE
   v_id uuid;
+  v_prev uuid;
   v_cats text[];
 BEGIN
+  SELECT id INTO v_prev
+  FROM public.agent_tokens
+  WHERE agent_id = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3'
+    AND revoked_at IS NULL;
+
   SELECT id INTO v_id
   FROM public.issue_agent_token_with_dashboards(
     'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3',
@@ -191,21 +209,29 @@ BEGIN
     ARRAY[' Bank ', 'BANK', 'travel', ' TRAVEL ']
   );
 
-  SELECT array_agg(category ORDER BY category) INTO v_cats
+  IF EXISTS (
+    SELECT 1 FROM public.agent_tokens
+    WHERE id = v_prev AND revoked_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'rotate must revoke previous active token';
+  END IF;
+
+  SELECT COALESCE(array_agg(category ORDER BY category), ARRAY[]::text[])
+  INTO v_cats
   FROM public.agent_token_dashboards
   WHERE token_id = v_id;
 
-  IF v_cats IS DISTINCT FROM ARRAY['bank', 'travel']::text[] THEN
-    RAISE EXCEPTION 'normalization expected {bank,travel}, got %', v_cats;
+  IF v_cats IS DISTINCT FROM ARRAY['bank', 'cpf', 'travel']::text[] THEN
+    RAISE EXCEPTION 'issue inherit expected {bank,cpf,travel}, got %', v_cats;
   END IF;
 END;
 $$;
 
--- Empty issue → zero whitelist rows (even though trigger would seed writers)
+-- Empty p_categories still inherits writers (compat: call succeeds)
 DO $$
 DECLARE
   v_id uuid;
-  v_count int;
+  v_cats text[];
 BEGIN
   SELECT id INTO v_id
   FROM public.issue_agent_token_with_dashboards(
@@ -215,12 +241,13 @@ BEGIN
     ARRAY[]::text[]
   );
 
-  SELECT count(*) INTO v_count
+  SELECT COALESCE(array_agg(category ORDER BY category), ARRAY[]::text[])
+  INTO v_cats
   FROM public.agent_token_dashboards
   WHERE token_id = v_id;
 
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'empty categories should clear trigger seed, got %', v_count;
+  IF v_cats IS DISTINCT FROM ARRAY['bank', 'cpf', 'travel']::text[] THEN
+    RAISE EXCEPTION 'empty p_categories should still inherit writers, got %', v_cats;
   END IF;
 END;
 $$;

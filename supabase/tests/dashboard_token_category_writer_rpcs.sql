@@ -2,6 +2,11 @@
 -- Runs in a transaction and ROLLBACKs; never touches production data.
 BEGIN;
 
+-- Multiple active tokens per agent are required for the intersection truth
+-- table below; drop the one-active partial unique index inside this txn
+-- (ROLLBACK restores it).
+DROP INDEX IF EXISTS public.agent_tokens_one_active_per_agent_uidx;
+
 -- Isolate fixtures
 DELETE FROM public.dashboard_block_events
 WHERE block_id IN (
