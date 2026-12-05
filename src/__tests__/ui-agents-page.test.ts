@@ -240,6 +240,7 @@ describe("AgentTokensPanel single-agent filter", () => {
     expect(html).toContain("旧分类");
     expect(html).toContain("legacy-ops");
     expect(html).toContain("移除");
+    expect(html).toContain('aria-label="移除旧分类 legacy-ops"');
   });
 
   it("issue form has no category checklist", () => {

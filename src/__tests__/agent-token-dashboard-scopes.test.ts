@@ -197,6 +197,25 @@ describe("issue with dashboard whitelist", () => {
               }),
             };
           }
+          if (table === "agent_tokens") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  is: async () => ({ data: [], error: null }),
+                }),
+              }),
+            };
+          }
+          if (table === "agent_token_dashboards") {
+            return {
+              select: () => ({
+                eq: async () => ({
+                  data: categories.map((category) => ({ category })),
+                  error: null,
+                }),
+              }),
+            };
+          }
           throw new Error(`unexpected ${table}`);
         },
         rpc: async (name: string, args: Record<string, unknown>) => {
@@ -238,6 +257,143 @@ describe("issue with dashboard whitelist", () => {
     expect(rpcArgs[0]?.p_categories).toEqual(["bank"]);
     const body = (await res.json()) as { categories: string[] };
     expect(body.categories).toEqual(["bank"]);
+  });
+
+  it("empty request categories still returns inherited scopes + revoked ids", async () => {
+    const OLD_TOKEN = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const inherited = ["bank", "cpf", "travel"];
+    const categoriesHash = computeCategoriesHash([]);
+    const auditLines: string[] = [];
+    const infoSpy = vi
+      .spyOn(console, "info")
+      .mockImplementation((msg: unknown) => {
+        if (typeof msg === "string") auditLines.push(msg);
+      });
+
+    vi.doMock("@/lib/origin", () => ({
+      assertSameOrigin: () => ({ ok: true }),
+      assertSameOriginGet: () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/auth-guard", () => ({
+      requireSession: async () => ({ ok: true }),
+    }));
+    vi.doMock("@/lib/passkey-step-up", () => ({
+      consumePasskeyAssertion: async () => ({
+        ok: true,
+        credentialId: CRED_ID,
+      }),
+    }));
+
+    const { createAgentTokenStepUpBinding } = await import(
+      "@/lib/agent-token-stepup"
+    );
+    const binding = await createAgentTokenStepUpBinding({
+      challengeId: CHALLENGE_ID,
+      action: "issue_agent_token",
+      agentId: AGENT_A,
+      categoriesHash,
+    });
+
+    vi.doMock("@/lib/supabase/server", () => ({
+      getServiceClient: () => ({
+        from: (table: string) => {
+          if (table === "agents") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: AGENT_A, slug: "alpha", archived_at: null },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "agent_tokens") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  is: async () => ({
+                    data: [{ id: OLD_TOKEN }],
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "agent_token_dashboards") {
+            return {
+              select: () => ({
+                eq: async () => ({
+                  data: inherited.map((category) => ({ category })),
+                  error: null,
+                }),
+              }),
+            };
+          }
+          throw new Error(`unexpected ${table}`);
+        },
+        rpc: async (name: string, args: Record<string, unknown>) => {
+          expect(name).toBe("issue_agent_token_with_dashboards");
+          // Client sent []; rotation migration inherits writers server-side.
+          expect(args.p_categories).toEqual([]);
+          expect(args.p_revoke_previous).toBe(true);
+          return {
+            data: {
+              id: TOKEN_A,
+              created_at: "2026-11-30T00:00:00.000Z",
+              agent_slug: "alpha",
+            },
+            error: null,
+          };
+        },
+      }),
+    }));
+
+    const { POST } = await import(
+      "@/app/api/owner/agents/[id]/tokens/route"
+    );
+    const res = await POST(
+      new Request(`https://nopaiseh.com/api/owner/agents/${AGENT_A}/tokens`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://nopaiseh.com",
+        },
+        body: JSON.stringify({
+          challenge_id: CHALLENGE_ID,
+          assertion: { id: CRED_ID },
+          binding,
+          revoke_previous: true,
+          categories: [],
+        }),
+      }),
+      { params: Promise.resolve({ id: AGENT_A }) },
+    );
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      categories: string[];
+      revoked_token_ids: string[];
+    };
+    expect(body.categories).toEqual(["bank", "cpf", "travel"]);
+    expect(body.revoked_token_ids).toEqual([OLD_TOKEN]);
+
+    const audit = auditLines
+      .map((line) => {
+        try {
+          return JSON.parse(line) as {
+            audit?: string;
+            categories?: string[];
+            revoked_token_ids?: string[];
+          };
+        } catch {
+          return null;
+        }
+      })
+      .find((row) => row?.audit === "owner_agent_token");
+    expect(audit?.categories).toEqual(["bank", "cpf", "travel"]);
+    expect(audit?.revoked_token_ids).toEqual([OLD_TOKEN]);
+    infoSpy.mockRestore();
   });
 });
 

@@ -450,18 +450,22 @@ curl -sS -X PUT 'https://nopaiseh.com/api/agent/dashboard/sections/SECTION_UUID/
 
 ## 令牌生命周期（所有者）
 
-- 签发 / 吊销 / 改看板白名单：专员详情页「令牌」标签（`/agents/[id]?tab=tokens`）（每次操作重新验通行密钥）。
-- 签发 `POST /api/owner/agents/:id/tokens`：通行密钥 step-up（`action=issue_agent_token`），binding 绑定 `categories_hash`；body 含 `categories`（整体选定的看板白名单；空 = 无看板写入权）。同事务 RPC `issue_agent_token_with_dashboards` 覆盖临时触发器抄入的 writers。库中只存 SHA-256 哈希；响应永不返回 `token_hash`。
+- 每个专员同时只有一个有效令牌（部分唯一索引 `agent_tokens_one_active_per_agent_uidx`）。
+- 签发 / 吊销 / 改看板写入权：专员详情页「令牌」标签（`/agents/[id]?tab=tokens`）（每次操作重新验通行密钥）。
+- 签发 `POST /api/owner/agents/:id/tokens`：通行密钥 step-up（`action=issue_agent_token`）。**签发即轮换**——同事务内吊销该专员当前有效令牌再插入新令牌；新令牌白名单**自动继承**该专员当前全部 `dashboard_writers`（请求里的 `categories` 可忽略）。响应 / 审计中的 `categories` 为新令牌实际范围；`revoked_token_ids` 为被轮换吊销的旧令牌（若有）。库中只存 SHA-256 哈希；响应永不返回 `token_hash`。
 - 改名称 / alias：`PATCH /api/owner/agents/:id/tokens/:tokenId`（登录 + 同源，**无需**通行密钥；限流 + 审计 + IDOR）。`alias` 须 kebab-case 2–32；与其它未吊销令牌冲突 → 友好 `409`。
-- 改看板白名单：`PUT /api/owner/agents/:id/tokens/:tokenId/dashboards`（step-up `action=update_agent_token_scopes`，binding 绑定 `categories_hash` + `token_id`）；**整体替换**；所选分类须 ⊆ 该 agent 的 writers。
+- 专员级看板写入权（推荐）：`PUT /api/owner/agents/:id/dashboard-access`（step-up `action=set_agent_dashboard_access`，binding 绑定 `categories_hash` + `agent_id`）。勾选集合 = 最终写入权：整组替换 `dashboard_writers`，并同步该专员全部未吊销令牌的 `agent_token_dashboards`。未知分类（且非该专员已有旧 writers）→ `400`；校验在消费通行密钥挑战之前。
+- 旧：改单令牌白名单 `PUT /api/owner/agents/:id/tokens/:tokenId/dashboards`（step-up `action=update_agent_token_scopes`）——UI 已不再使用，接口暂保留。
 - `categories_hash`：对分类去重、排序、规范化后用 `\n` 连接再 SHA-256；空列表 = 空字符串的 SHA-256。发起 step-up 时服务端计算并写入 binding；应用时重算比对。
-- 吊销写 `revoked_at`，不删行；吊销后立即 `401`。默认发新令牌时勾选「同时吊销旧令牌」。
+- 吊销写 `revoked_at`，不删行；吊销后立即 `401`。
 
 ## 看板写入人（所有者）
 
-- `GET /api/owner/dashboard/writers?category=`：列出写入人（可选按分类过滤；须登录会话）。
-- `POST /api/owner/dashboard/writers`：添加写入人；body 含 `category`、`agent_id` + 通行密钥 step-up（`action=add_dashboard_writer`）。
-- `DELETE /api/owner/dashboard/writers`：移除写入人；同上 body + step-up（`action=remove_dashboard_writer`）。
+- 推荐用上方 `PUT .../dashboard-access`（勾选即最终权限）。
+- 旧接口（UI 已不用，暂保留）：
+  - `GET /api/owner/dashboard/writers?category=`：列出写入人（可选按分类过滤；须登录会话）。
+  - `POST /api/owner/dashboard/writers`：添加写入人；body 含 `category`、`agent_id` + 通行密钥 step-up（`action=add_dashboard_writer`）。
+  - `DELETE /api/owner/dashboard/writers`：移除写入人；同上 body + step-up（`action=remove_dashboard_writer`）。
 - 迁移回填（不硬编码 agent id）：
   - **普通分类**：把所有已拥有该分类分区的 agent 都加为写入人。
   - **`cpf` / `bank`**：只能回填一位——仅当恰好一个 agent 拥有 `cpf` 分区时，把它加为 `cpf` 与 `bank` 的写入人；否则两者都不回填（留空即拒写，须 owner 手工指定）。

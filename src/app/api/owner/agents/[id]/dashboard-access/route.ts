@@ -1,7 +1,10 @@
 import { verifyAgentTokenStepUpBinding } from "@/lib/agent-token-stepup";
 import { requireSession } from "@/lib/auth-guard";
 import { computeCategoriesHash } from "@/lib/dashboard/categories-hash";
-import { setAgentDashboardAccess } from "@/lib/owner-agent-tokens";
+import {
+  setAgentDashboardAccess,
+  validateAgentDashboardAccessCategories,
+} from "@/lib/owner-agent-tokens";
 import { clientIp, jsonError, jsonOk } from "@/lib/http";
 import { assertSameOrigin } from "@/lib/origin";
 import { consumePasskeyAssertion } from "@/lib/passkey-step-up";
@@ -21,6 +24,9 @@ const OWNER_ACCESS_RATE_WINDOW_MS = 60_000;
  * 整组替换专员看板写入权（dashboard_writers + 全部未吊销令牌白名单）。
  * 仅已登录所有者 + 通行密钥 step-up（action=set_agent_dashboard_access）；
  * agent Bearer 令牌不可调用（本路由只认会话 cookie）。
+ *
+ * Order: same-origin → session → rate limit → zod → binding → whitelist
+ * (before consuming the challenge) → passkey → RPC → audit.
  */
 export async function PUT(request: Request, context: RouteContext) {
   await requireRequest();
@@ -76,6 +82,16 @@ export async function PUT(request: Request, context: RouteContext) {
   }
 
   const supabase = getServiceClient();
+
+  // Whitelist + agent checks MUST run before consuming the passkey challenge.
+  const validated = await validateAgentDashboardAccessCategories(supabase, {
+    agentId,
+    categories: parsed.data.categories,
+  });
+  if (!validated.ok) {
+    return jsonError(validated.status, validated.error);
+  }
+
   const passkey = await consumePasskeyAssertion({
     supabase,
     challengeId: parsed.data.challenge_id,
@@ -88,8 +104,9 @@ export async function PUT(request: Request, context: RouteContext) {
 
   const updated = await setAgentDashboardAccess(supabase, {
     agentId,
-    categories: parsed.data.categories,
+    categories: validated.categories,
     credentialId: passkey.credentialId,
+    agentSlug: validated.agentSlug,
   });
   if (!updated.ok) {
     return jsonError(updated.status, updated.error);

@@ -98,6 +98,7 @@ export async function POST(request: Request, context: RouteContext) {
     credential_id: passkey.credentialId,
     at: issued.createdAt,
     categories: issued.categories,
+    revoked_token_ids: issued.revokedTokenIds,
   });
 
   return jsonOk(
@@ -108,6 +109,7 @@ export async function POST(request: Request, context: RouteContext) {
       created_at: issued.createdAt,
       agent_slug: issued.agentSlug,
       categories: issued.categories,
+      revoked_token_ids: issued.revokedTokenIds,
     },
     {
       status: 201,

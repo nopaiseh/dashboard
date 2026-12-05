@@ -42,6 +42,7 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
     const sessionOk = opts.sessionOk ?? true;
     const passkeyOk = opts.passkeyOk ?? true;
     const writers = opts.currentWriters ?? [];
+    const passkeyCapture = { called: false };
 
     vi.doMock("@/lib/origin", () => ({
       assertSameOrigin: () =>
@@ -54,14 +55,16 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
           : { ok: false, status: 401, error: "unauthorized" },
     }));
     vi.doMock("@/lib/passkey-step-up", () => ({
-      consumePasskeyAssertion: async () =>
-        passkeyOk
+      consumePasskeyAssertion: async () => {
+        passkeyCapture.called = true;
+        return passkeyOk
           ? { ok: true, credentialId: CRED_ID }
           : {
               ok: false,
               status: opts.passkeyStatus ?? 400,
               error: opts.passkeyError ?? "invalid challenge",
-            },
+            };
+      },
     }));
 
     const rpcCapture: { args: Record<string, unknown> | null } = {
@@ -140,7 +143,11 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
       ),
       { params: Promise.resolve({ id: opts.agentId ?? AGENT_A }) },
     );
-    return { res, rpcArgs: rpcCapture.args };
+    return {
+      res,
+      rpcArgs: rpcCapture.args,
+      passkeyCalled: passkeyCapture.called,
+    };
   }
 
   it("checks all known categories and calls mocked RPC", async () => {
@@ -195,7 +202,7 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
     expect(body.removed).toEqual(["cpf"]);
   });
 
-  it("rejects unknown category with 400", async () => {
+  it("rejects unknown category with 400 before consuming passkey", async () => {
     const cats = ["not-a-real-board"];
     const { createAgentTokenStepUpBinding } = await import(
       "@/lib/agent-token-stepup"
@@ -206,7 +213,7 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
       agentId: AGENT_A,
       categoriesHash: computeCategoriesHash(cats),
     });
-    const { res, rpcArgs } = await putAccess({
+    const { res, rpcArgs, passkeyCalled } = await putAccess({
       binding,
       categories: cats,
       currentWriters: ["cpf"],
@@ -216,6 +223,7 @@ describe("PUT /api/owner/agents/:id/dashboard-access", () => {
       "unknown category",
     );
     expect(rpcArgs).toBeNull();
+    expect(passkeyCalled).toBe(false);
   });
 
   it("allows keeping a legacy writer category not in DASHBOARD_CATEGORIES", async () => {

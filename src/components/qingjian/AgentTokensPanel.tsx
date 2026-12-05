@@ -169,6 +169,7 @@ function DashboardAccessEditor({
   const [baseline, setBaseline] = useState<string[]>(() =>
     canonicalizeCategories(initialCategories),
   );
+  const [savedHint, setSavedHint] = useState("");
   const [pending, startTransition] = useTransition();
 
   const legacyCategories = useMemo(
@@ -183,6 +184,7 @@ function DashboardAccessEditor({
 
   function toggleKnown(cat: string) {
     const needle = normalizeDashboardCategory(cat);
+    setSavedHint("");
     setSelected((prev) => {
       if (prev.includes(needle)) {
         return prev.filter((c) => c !== needle);
@@ -193,11 +195,13 @@ function DashboardAccessEditor({
 
   function removeLegacy(cat: string) {
     const needle = normalizeDashboardCategory(cat);
+    setSavedHint("");
     setSelected((prev) => prev.filter((c) => c !== needle));
   }
 
   function onSave() {
     onError("");
+    setSavedHint("");
     if (
       selected.length === 0 &&
       baseline.length > 0 &&
@@ -217,6 +221,7 @@ function DashboardAccessEditor({
         const next = canonicalizeCategories(result.categories);
         setSelected(next);
         setBaseline(next);
+        setSavedHint("已保存");
         onSaved(next);
       } catch (err) {
         if (err instanceof Error && err.name === "NotAllowedError") {
@@ -281,6 +286,7 @@ function DashboardAccessEditor({
                   type="button"
                   className={`${"qj-btn"} ${"qj-btnGhost"} ${"qj-btnNowrap"}`}
                   disabled={disabled || pending}
+                  aria-label={`移除旧分类 ${categoryLabel(cat)}`}
                   onClick={() => removeLegacy(cat)}
                 >
                   <span className={"qj-btnRow"}>移除</span>
@@ -295,6 +301,9 @@ function DashboardAccessEditor({
           有未保存的改动
         </p>
       ) : null}
+      <p className={"qj-listHint"} aria-live="polite">
+        {savedHint}
+      </p>
       <div className={"qj-actions"}>
         <button
           type="button"
@@ -466,6 +475,8 @@ export function AgentTokensPanel({
         <p className={"qj-empty"}>暂无专员令牌资料</p>
       ) : (
         agents.map((agent) => {
+          // After migration agent_tokens_one_active_per_agent_uidx, each agent
+          // has at most one non-revoked token; slice is a defensive display cap.
           const activeTokens = agent.tokens.slice(0, 1);
           const hasActiveToken = activeTokens.length > 0;
           return (
@@ -480,6 +491,7 @@ export function AgentTokensPanel({
               ) : null}
 
               <DashboardAccessEditor
+                key={`dash-access-${agent.id}-${canonicalizeCategories(writerCategories).join("|")}`}
                 agentId={agent.id}
                 initialCategories={writerCategories}
                 hasActiveToken={hasActiveToken}
