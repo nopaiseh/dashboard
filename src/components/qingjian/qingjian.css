@@ -1878,16 +1878,20 @@
   bottom: 0.85rem;
   width: 3px;
   border-radius: 0 2px 2px 0;
-  background: var(--qj-ag);
+  background: var(--qj-ag-outline, var(--qj-ag));
 }
 
 .qj-boardCard:hover {
-  border-color: color-mix(in srgb, var(--qj-ag) 45%, var(--qj-line));
+  border-color: color-mix(
+    in srgb,
+    var(--qj-ag-outline, var(--qj-ag)) 45%,
+    var(--qj-line)
+  );
   box-shadow: 0 2px 10px color-mix(in srgb, var(--qj-ag) 12%, transparent);
 }
 
 .qj-boardCard:focus-visible {
-  outline: 2px solid var(--qj-ag);
+  outline: 2px solid var(--qj-ag-outline, var(--qj-ag));
   outline-offset: 2px;
 }
 
@@ -1921,7 +1925,7 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 999px;
-  border: 1.5px solid var(--qj-ag);
+  border: 1.5px solid var(--qj-ag-outline, var(--qj-ag));
   background: color-mix(in srgb, var(--qj-ag) 12%, var(--qj-surface));
   color: var(--qj-ag-ink);
   font-family: var(--qj-font-display);
@@ -3222,7 +3226,7 @@ details.k-det > summary h2 { margin: 0; }
   --qj-accent-soft: var(--qj-ag-soft);
 }
 
-/* white — 沈清辞 */
+/* white — 沈清辞 · Option A light: outline/ink for AA; swatch unchanged */
 .qj-sealCard[data-ag="white"],
 .qj-agentBanner[data-ag="white"],
 .qj-boardCard[data-ag="white"],
@@ -3239,6 +3243,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="blue"],
 .qj-calMonthChip[data-ag="blue"] {
   --qj-ag: #1f5fbf;
+  --qj-ag-outline: #1f5fbf;
   --qj-ag-ink: #1f5fbf;
 }
 /* yellow — 陆云舒 */
@@ -3258,7 +3263,8 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="green"],
 .qj-calMonthChip[data-ag="green"] {
   --qj-ag: #2a8a4a;
-  --qj-ag-ink: #2a8a4a;
+  --qj-ag-outline: #2a8a4a;
+  --qj-ag-ink: #217a3f;
 }
 /* red — 顾明昭 */
 .qj-sealCard[data-ag="red"],
@@ -3267,6 +3273,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="red"],
 .qj-calMonthChip[data-ag="red"] {
   --qj-ag: #c62d2d;
+  --qj-ag-outline: #c62d2d;
   --qj-ag-ink: #c62d2d;
 }
 /* purple — 林星遥 */
@@ -3276,6 +3283,7 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="purple"],
 .qj-calMonthChip[data-ag="purple"] {
   --qj-ag: #7b3fb5;
+  --qj-ag-outline: #7b3fb5;
   --qj-ag-ink: #7b3fb5;
 }
 /* orange — 苏知微 */
@@ -3285,7 +3293,8 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="orange"],
 .qj-calMonthChip[data-ag="orange"] {
   --qj-ag: #ee7d22;
-  --qj-ag-ink: #ee7d22;
+  --qj-ag-outline: #ad540d;
+  --qj-ag-ink: #ad540d;
 }
 /* pink — 叶疏影 */
 .qj-sealCard[data-ag="pink"],
@@ -3294,16 +3303,18 @@ details.k-det > summary h2 { margin: 0; }
 .qj-calEventChip[data-ag="pink"],
 .qj-calMonthChip[data-ag="pink"] {
   --qj-ag: #ec6fae;
-  --qj-ag-ink: #ec6fae;
+  --qj-ag-outline: #ce1b76;
+  --qj-ag-ink: #ce1b76;
 }
-/* owner — 阁主（品牌绿） */
+/* owner — 阁主（品牌绿 #2d5a47 light; dark keeps var(--qj-green)) */
 .qj-sealCard[data-ag="owner"],
 .qj-agentBanner[data-ag="owner"],
 .qj-boardCard[data-ag="owner"],
 .qj-calEventChip[data-ag="owner"],
 .qj-calMonthChip[data-ag="owner"] {
-  --qj-ag: var(--qj-green);
-  --qj-ag-ink: var(--qj-green);
+  --qj-ag: #2d5a47;
+  --qj-ag-outline: #2d5a47;
+  --qj-ag-ink: #2d5a47;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -3380,6 +3391,16 @@ details.k-det > summary h2 { margin: 0; }
     --qj-ag: #ff8fc8;
     --qj-ag-ink: #ff8fc8;
   }
+  /* owner dark: unchanged (was var(--qj-green) → #4a8f6e) */
+  .qj-sealCard[data-ag="owner"],
+  .qj-agentBanner[data-ag="owner"],
+  .qj-boardCard[data-ag="owner"],
+  .qj-calEventChip[data-ag="owner"],
+  .qj-calMonthChip[data-ag="owner"] {
+    --qj-ag: var(--qj-green);
+    --qj-ag-outline: var(--qj-green);
+    --qj-ag-ink: var(--qj-green);
+  }
 }
 
 .qj-sealCard {
@@ -3419,7 +3440,7 @@ details.k-det > summary h2 { margin: 0; }
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: var(--qj-ag);
+  background: var(--qj-ag-outline, var(--qj-ag));
 }
 
 .qj-sealAvatarWrap {
@@ -3509,7 +3530,7 @@ details.k-det > summary h2 { margin: 0; }
 
 .qj-sealRole {
   margin: 0.1rem 0 0;
-  color: var(--qj-accent);
+  color: var(--qj-ag-ink);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -3621,7 +3642,7 @@ details.k-det > summary h2 { margin: 0; }
   margin: 0.2rem 0 0;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--qj-accent);
+  color: var(--qj-ag-ink);
 }
 
 .qj-agentBannerMeta {
@@ -4018,7 +4039,7 @@ details.k-det > summary h2 { margin: 0; }
 }
 
 .qj-homeCalDow {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--qj-ink-muted);
 }
 
@@ -4250,7 +4271,7 @@ details.k-det > summary h2 { margin: 0; }
   border-radius: 3px;
   border-left: 2px solid var(--qj-ag-outline, var(--qj-ag));
   background: color-mix(in srgb, var(--qj-ag) 14%, var(--qj-surface));
-  color: var(--qj-ink);
+  color: var(--qj-ag-ink);
 }
 
 .qj-calMonthMore {
@@ -4263,14 +4284,15 @@ details.k-det > summary h2 { margin: 0; }
   font-size: 1rem;
 }
 
+/* M1: mobile month chips show title + outline border; hide seal glyph */
 @media (max-width: 639px) {
   .qj-calMonthCell {
-    min-height: 2.75rem;
+    min-height: 3.5rem;
   }
   .qj-calMonthChip {
-    font-size: 0;
+    font-size: 0.6rem;
   }
   .qj-calMonthChip > span[aria-hidden] {
-    font-size: 0.65rem;
+    display: none;
   }
 }
